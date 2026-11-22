@@ -1,0 +1,85 @@
+<UserControl
+    x:Class="MalClient.Controls.AnimeCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MalClient.Controls"
+    Width="200">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="284" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Image.Source>
+                <BitmapImage UriSource="{x:Bind Item.ImageUri, Mode=OneWay}" DecodePixelWidth="200" DecodePixelType="Logical" />
+            </Image.Source>
+        </Image>
+
+        <!-- Status letter / progress / score, top right -->
+        <Border
+            HorizontalAlignment="Right"
+            VerticalAlignment="Top"
+            MinWidth="52"
+            Padding="8,4"
+            Background="{StaticResource CardOverlayBrush}"
+            Visibility="{x:Bind controls:Ui.VisibleIf(Item.HasBadge), Mode=OneWay}">
+            <StackPanel Spacing="2">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="16"
+                    FontWeight="SemiBold"
+                    Text="{x:Bind Item.BadgeLine1, Mode=OneWay}"
+                    Visibility="{x:Bind controls:Ui.VisibleIfText(Item.BadgeLine1), Mode=OneWay}" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="15"
+                    Text="{x:Bind Item.BadgeLine2, Mode=OneWay}"
+                    Visibility="{x:Bind controls:Ui.VisibleIfText(Item.BadgeLine2), Mode=OneWay}" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="15"
+                    Text="{x:Bind Item.BadgeLine3, Mode=OneWay}"
+                    Visibility="{x:Bind controls:Ui.VisibleIfText(Item.BadgeLine3), Mode=OneWay}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Quick actions, bottom left -->
+        <Button
+            HorizontalAlignment="Left"
+            VerticalAlignment="Bottom"
+            Width="44"
+            Height="32"
+            Padding="0"
+            CornerRadius="0"
+            BorderThickness="0"
+            Background="{StaticResource CardOverlayBrush}"
+            ToolTipService.ToolTip="Quick actions">
+            <FontIcon FontSize="14" Glyph="&#xE712;" />
+            <Button.Flyout>
+                <MenuFlyout x:Name="QuickMenu" Opening="QuickMenu_Opening" />
+            </Button.Flyout>
+        </Button>
+
+        <!-- Media type, bottom right -->
+        <Border
+            HorizontalAlignment="Right"
+            VerticalAlignment="Bottom"
+            Padding="8,3"
+            Background="{StaticResource CardOverlayBrush}"
+            Visibility="{x:Bind controls:Ui.VisibleIfText(Item.MediaTypeText), Mode=OneWay}">
+            <TextBlock FontSize="13" FontStyle="Italic" Text="{x:Bind Item.MediaTypeText, Mode=OneWay}" />
+        </Border>
+
+        <Border Grid.Row="1" Height="52" Padding="6,4" Background="{StaticResource CardTitleBrush}">
+            <TextBlock
+                FontSize="15"
+                MaxLines="2"
+                Text="{x:Bind Item.Title, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="Wrap"
+                ToolTipService.ToolTip="{x:Bind Item.Title, Mode=OneWay}" />
+        </Border>
+    </Grid>
+</UserControl>

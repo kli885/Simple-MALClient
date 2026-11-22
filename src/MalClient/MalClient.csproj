@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>MalClient</RootNamespace>
+    <AssemblyName>MalClient</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <!-- Lets `dotnet build` work without Visual Studio's packaging tasks. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- Plain .exe (no MSIX install), with the Windows App SDK bundled so users don't need a runtime installer. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.6.250205002" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.1742" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MalClient.Core\MalClient.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Your MyAnimeList Client ID lives in ClientId.txt (git-ignored); it's copied next to the .exe. -->
+  <ItemGroup>
+    <None Include="ClientId.txt" Condition="Exists('ClientId.txt')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

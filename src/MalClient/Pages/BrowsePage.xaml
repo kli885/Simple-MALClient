@@ -1,0 +1,69 @@
+<Page
+    x:Class="MalClient.Pages.BrowsePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MalClient.Controls"
+    xmlns:vm="using:MalClient.ViewModels">
+
+    <Page.Resources>
+        <DataTemplate x:Key="CardTemplate" x:DataType="vm:AnimeItem">
+            <controls:AnimeCard Item="{x:Bind}" />
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="24,14,24,8" Orientation="Horizontal" Spacing="16">
+            <TextBlock x:Name="HeaderText" VerticalAlignment="Center" Style="{StaticResource SubtitleTextBlockStyle}" />
+
+            <AutoSuggestBox
+                x:Name="SearchBox"
+                Width="380"
+                VerticalAlignment="Center"
+                PlaceholderText="Search anime (at least 3 letters)"
+                QueryIcon="Find"
+                QuerySubmitted="SearchBox_QuerySubmitted"
+                Visibility="Collapsed" />
+
+            <StackPanel
+                x:Name="SeasonPicker"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="4"
+                Visibility="Collapsed">
+                <Button Click="PreviousSeason_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Previous season">
+                    <FontIcon FontSize="12" Glyph="&#xE76B;" />
+                </Button>
+                <TextBlock x:Name="SeasonText" MinWidth="110" VerticalAlignment="Center" FontSize="16" TextAlignment="Center" />
+                <Button Click="NextSeason_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Next season">
+                    <FontIcon FontSize="12" Glyph="&#xE76C;" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+        <GridView
+            x:Name="AnimeGrid"
+            Grid.Row="1"
+            Padding="24,8,24,8"
+            IsItemClickEnabled="True"
+            ItemClick="AnimeGrid_ItemClick"
+            ItemTemplate="{StaticResource CardTemplate}"
+            SelectionMode="None" />
+
+        <ProgressRing x:Name="LoadingRing" Grid.Row="1" IsActive="False" />
+        <TextBlock
+            x:Name="EmptyText"
+            Grid.Row="1"
+            MaxWidth="500"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            TextAlignment="Center"
+            TextWrapping="Wrap"
+            Visibility="Collapsed" />
+    </Grid>
+</Page>

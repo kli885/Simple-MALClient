@@ -1,0 +1,127 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using MalClient.Core.Auth;
+using MalClient.Core.Models;
+
+namespace MalClient.Core.Api;
+
+public sealed class MalApiException(HttpStatusCode statusCode, string message) : Exception(message)
+{
+    public HttpStatusCode StatusCode { get; } = statusCode;
+}
+
+/// <summary>Typed wrapper around the official MyAnimeList API v2.</summary>
+public sealed class MalApiClient(AuthService auth, HttpClient http)
+{
+    private const string BaseUrl = "https://api.myanimelist.net/v2/";
+
+    // Fields needed to draw a card / calendar entry.
+    private const string NodeFields =
+        "id,title,main_picture,alternative_titles,media_type,num_episodes,mean,status,start_season,broadcast";
+
+    private const string ListFields = "list_status," + NodeFields;
+    private const string BrowseFields = NodeFields + ",my_list_status";
+
+    private const string DetailFields =
+        "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity," +
+        "num_list_users,num_scoring_users,media_type,status,genres,my_list_status,num_episodes,start_season," +
+        "broadcast,source,average_episode_duration,rating,studios,background,related_anime,recommendations";
+
+    /// <summary>The signed-in user's whole anime list, all statuses.</summary>
+    public async Task<List<AnimeEntry>> GetMyAnimeListAsync(CancellationToken ct)
+    {
+        var results = new List<AnimeEntry>();
+        string? url = $"{BaseUrl}users/@me/animelist?fields={ListFields}&limit=1000&nsfw=true&sort=list_updated_at";
+        while (url is not null)
+        {
+            var page = await GetAsync<PagedResponse<AnimeEntry>>(url, ct);
+            results.AddRange(page.Data);
+            url = page.Paging?.Next;
+        }
+        return results;
+    }
+
+    public Task<Anime> GetAnimeDetailsAsync(int animeId, CancellationToken ct) =>
+        GetAsync<Anime>($"{BaseUrl}anime/{animeId}?fields={DetailFields}", ct);
+
+    public async Task<List<AnimeEntry>> SearchAnimeAsync(string query, CancellationToken ct) =>
+        (await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime?q={Uri.EscapeDataString(query)}&limit=100&fields={BrowseFields}", ct)).Data;
+
+    /// <param name="rankingType">all, airing, upcoming, tv, ova, movie, special, bypopularity, favorite</param>
+    public async Task<List<AnimeEntry>> GetRankingAsync(string rankingType, CancellationToken ct) =>
+        (await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime/ranking?ranking_type={rankingType}&limit=500&fields={BrowseFields}", ct)).Data;
+
+    /// <param name="season">winter, spring, summer, fall</param>
+    public async Task<List<AnimeEntry>> GetSeasonalAnimeAsync(int year, string season, CancellationToken ct) =>
+        (await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime/season/{year}/{season}?sort=anime_num_list_users&limit=500&fields={BrowseFields}", ct)).Data;
+
+    /// <summary>MAL's personalised suggestions for the signed-in user.</summary>
+    public async Task<List<AnimeEntry>> GetSuggestionsAsync(CancellationToken ct) =>
+        (await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime/suggestions?limit=100&fields={BrowseFields}", ct)).Data;
+
+    public Task<MalUser> GetMyUserAsync(CancellationToken ct) => GetAsync<MalUser>($"{BaseUrl}users/@me", ct);
+
+    /// <summary>Adds or updates the anime on the user's list and returns the saved entry.</summary>
+    public async Task<AnimeListStatus> UpdateMyListStatusAsync(int animeId, AnimeListUpdate update, CancellationToken ct)
+    {
+        var form = update.ToForm().ToList();
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Patch,
+            $"{BaseUrl}anime/{animeId}/my_list_status") { Content = new FormUrlEncodedContent(form) }, ct);
+        return (await response.Content.ReadFromJsonAsync<AnimeListStatus>(MalJson.Options, ct))!;
+    }
+
+    public async Task RemoveFromMyListAsync(int animeId, CancellationToken ct)
+    {
+        try
+        {
+            using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete,
+                $"{BaseUrl}anime/{animeId}/my_list_status"), ct);
+        }
+        catch (MalApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            // Already not on the list; that's the outcome we wanted.
+        }
+    }
+
+    private async Task<T> GetAsync<T>(string url, CancellationToken ct)
+    {
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct);
+        return (await response.Content.ReadFromJsonAsync<T>(MalJson.Options, ct))!;
+    }
+
+    /// <summary>Sends with the current access token, refreshing it once if MAL says it expired.</summary>
+    private async Task<HttpResponseMessage> SendAsync(Func<HttpRequestMessage> createRequest, CancellationToken ct)
+    {
+        var token = await auth.GetAccessTokenAsync(ct);
+        var response = await SendWithTokenAsync(createRequest, token, ct);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            response.Dispose();
+            token = await auth.RefreshAsync(token, ct);
+            response = await SendWithTokenAsync(createRequest, token, ct);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+            var status = response.StatusCode;
+            response.Dispose();
+            throw new MalApiException(status, $"MyAnimeList returned {(int)status} {status}: {MalJson.DescribeError(body)}");
+        }
+
+        return response;
+    }
+
+    private Task<HttpResponseMessage> SendWithTokenAsync(Func<HttpRequestMessage> createRequest, string token, CancellationToken ct)
+    {
+        var request = createRequest();
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return http.SendAsync(request, ct);
+    }
+}
