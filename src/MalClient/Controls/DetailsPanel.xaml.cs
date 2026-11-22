@@ -22,6 +22,12 @@ public sealed partial class DetailsPanel : UserControl
     private CancellationTokenSource? _loadCts;
     private bool _populating;
     private bool _saving;
+    private bool _dirty;
+
+    // The "More options" fields as last loaded/saved, so Save only sends what you actually changed.
+    private ListEntryExtras _extras = ListEntryExtras.Empty;
+    private bool _startDateEdited;
+    private bool _finishDateEdited;
 
     private bool _resizing;
     private double _resizeStartX;
@@ -36,11 +42,12 @@ public sealed partial class DetailsPanel : UserControl
 
         for (var score = 0; score <= 10; score++)
             ScoreBox.Items.Add(new ComboBoxItem { Content = Formatting.ScoreLabel(score) });
+        MoreOptions.IsExpanded = AppSettings.Current.DetailsMoreOptionsExpanded;
 
-        // If the entry is changed elsewhere (card quick menu), reflect it here.
+        // If the entry is changed elsewhere (card quick menu), reflect it here, unless you're mid-edit.
         AppServices.Store.ListChanged += (_, _) =>
         {
-            if (_item is not null && !_saving && ContentScroller.Visibility == Visibility.Visible)
+            if (_item is not null && !_saving && !_dirty && ContentScroller.Visibility == Visibility.Visible)
                 LoadMyListControls();
         };
     }
@@ -67,6 +74,7 @@ public sealed partial class DetailsPanel : UserControl
                 var anime = await api.GetAnimeDetailsAsync(item.Id, cts.Token);
                 if (cts.IsCancellationRequested) return;
                 (storeItem, statusChanged) = AppServices.Store.Upsert(anime, anime.MyListStatus);
+                _extras = ListEntryExtras.From(anime.MyListStatus);
                 media = anime;
             }
             else
@@ -74,6 +82,7 @@ public sealed partial class DetailsPanel : UserControl
                 var manga = await api.GetMangaDetailsAsync(item.Id, cts.Token);
                 if (cts.IsCancellationRequested) return;
                 (storeItem, statusChanged) = AppServices.Store.Upsert(manga, manga.MyListStatus);
+                _extras = ListEntryExtras.From(manga.MyListStatus);
                 media = manga;
             }
 
@@ -279,11 +288,25 @@ public sealed partial class DetailsPanel : UserControl
             ScoreBox.SelectedIndex = item.MyScore;
             RepeatingBox.Content = item.IsAnime ? "Rewatching" : "Rereading";
             RepeatingBox.IsChecked = item.IsRepeating;
+            UpdateRepeatingVisibility();
+
+            // More options
+            SetDate(StartDatePicker, _extras.StartDate);
+            SetDate(FinishDatePicker, _extras.FinishDate);
+            _startDateEdited = _finishDateEdited = false;
+            TagsBox.Text = string.Join(", ", _extras.Tags);
+            PriorityBox.SelectedIndex = Math.Clamp(_extras.Priority, 0, 2);
+            TimesRepeatedBox.Header = item.IsAnime ? "Times rewatched" : "Times reread";
+            TimesRepeatedBox.Value = _extras.TimesRepeated;
+            RepeatValueBox.Header = item.IsAnime ? "Rewatch value" : "Reread value";
+            RepeatValueBox.SelectedIndex = Math.Clamp(_extras.RepeatValue, 0, 5);
+            CommentsBox.Text = _extras.Comments;
 
             SaveButton.Content = item.IsOnList ? "Save" : "Add to list";
             SaveButton.IsEnabled = !item.IsOnList;
             RemoveButton.Visibility = Ui.VisibleIf(item.IsOnList);
             SaveStatusText.Text = "";
+            _dirty = false;
         }
         finally
         {
@@ -291,12 +314,40 @@ public sealed partial class DetailsPanel : UserControl
         }
     }
 
+    /// <summary>MAL dates are "yyyy-MM-dd", but can be partial ("2020-05" or "2020") if entered that way on the website.</summary>
+    private static void SetDate(CalendarDatePicker picker, string? value)
+    {
+        if (DateTime.TryParseExact(value, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date))
+        {
+            picker.Date = date;
+            picker.PlaceholderText = "Not set";
+        }
+        else
+        {
+            picker.Date = null;
+            // Show a partial date as-is; it's only overwritten if you pick a new one.
+            picker.PlaceholderText = string.IsNullOrEmpty(value) ? "Not set" : value;
+        }
+    }
+
+    private static string FormatDate(DateTimeOffset? date) =>
+        date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+    /// <summary>"a, b ,,c" → "a,b,c" (the format MAL expects).</summary>
+    private static string NormalizeTags(string text) =>
+        string.Join(",", text.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0));
+
+    /// <summary>The text box uses "\r" for new lines; MAL uses "\n".</summary>
+    private static string NormalizeNewLines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
     private string? SelectedStatus => (StatusBox.SelectedItem as ComboBoxItem)?.Tag as string;
 
     private static int ValueOf(NumberBox box) => double.IsNaN(box.Value) ? 0 : (int)box.Value;
 
     private void MarkDirty()
     {
+        _dirty = true;
         SaveButton.IsEnabled = true;
         SaveStatusText.Text = _item?.IsOnList == true ? "Unsaved changes" : "";
     }
@@ -307,8 +358,13 @@ public sealed partial class DetailsPanel : UserControl
         // Marking as completed fills in all episodes/chapters/volumes, like the website does.
         if (SelectedStatus == Statuses.Completed)
             FillToTotals();
+        UpdateRepeatingVisibility();
         MarkDirty();
     }
+
+    /// <summary>The website only offers Re-watching/Re-reading for completed entries (kept visible if already ticked).</summary>
+    private void UpdateRepeatingVisibility() =>
+        RepeatingBox.Visibility = Ui.VisibleIf(SelectedStatus == Statuses.Completed || RepeatingBox.IsChecked == true);
 
     private void UnitsBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
@@ -345,6 +401,113 @@ public sealed partial class DetailsPanel : UserControl
 
     private void RepeatingBox_Click(object sender, RoutedEventArgs e) => MarkDirty();
 
+    // ---- Dates layout ----
+
+    /// <summary>Narrowest a date picker should get before the two dates stack instead of sharing a row.</summary>
+    private const double MinDatePickerWidth = 150;
+
+    private void DatesGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width != e.PreviousSize.Width) UpdateDatesLayout(e.NewSize.Width);
+    }
+
+    /// <summary>
+    /// Puts start and finish date side by side when both fit, otherwise one per row at full width.
+    /// (Like CSS flex-wrap, but decided by the panel's own width, which changes when you drag it.)
+    /// </summary>
+    private void UpdateDatesLayout(double width)
+    {
+        // One date needs: picker + "Today" + clear button, plus the 4px gaps between them.
+        var oneDate = MinDatePickerWidth + StartTodayButton.ActualWidth + StartClearButton.ActualWidth + 8;
+        var sideBySide = width >= oneDate * 2 + DatesGrid.ColumnSpacing;
+
+        Grid.SetColumnSpan(StartDateGroup, sideBySide ? 1 : 2);
+        Grid.SetColumnSpan(FinishDateGroup, sideBySide ? 1 : 2);
+        Grid.SetColumn(FinishDateGroup, sideBySide ? 1 : 0);
+        Grid.SetRow(FinishDateGroup, sideBySide ? 0 : 1);
+        // Only add a gap between rows when there are two rows.
+        DatesGrid.RowSpacing = sideBySide ? 0 : 12;
+    }
+
+    // ---- More options ----
+
+    private void DatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
+    {
+        if (_populating) return;
+        if (sender == StartDatePicker) _startDateEdited = true;
+        else _finishDateEdited = true;
+        MarkDirty();
+    }
+
+    private void StartToday_Click(object sender, RoutedEventArgs e) => StartDatePicker.Date = DateTimeOffset.Now.Date;
+
+    private void FinishToday_Click(object sender, RoutedEventArgs e) => FinishDatePicker.Date = DateTimeOffset.Now.Date;
+
+    private void StartClear_Click(object sender, RoutedEventArgs e) => ClearDate(StartDatePicker, ref _startDateEdited);
+
+    private void FinishClear_Click(object sender, RoutedEventArgs e) => ClearDate(FinishDatePicker, ref _finishDateEdited);
+
+    private void ClearDate(CalendarDatePicker picker, ref bool edited)
+    {
+        // Setting Date to null doesn't fire DateChanged when it's already empty (e.g. a partial date), so mark it here.
+        picker.Date = null;
+        picker.PlaceholderText = "Not set";
+        edited = true;
+        MarkDirty();
+    }
+
+    private void TextField_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // TextChanged arrives after LoadMyListControls has finished (WinUI raises it later), so the
+        // _populating flag can't be relied on here. Compare with the loaded values instead.
+        if (_populating) return;
+        var changed = NormalizeTags(TagsBox.Text) != string.Join(",", _extras.Tags) ||
+                      NormalizeNewLines(CommentsBox.Text) != NormalizeNewLines(_extras.Comments);
+        if (changed) MarkDirty();
+    }
+
+    private void Field_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_populating) MarkDirty();
+    }
+
+    private void TimesRepeatedBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (!_populating) MarkDirty();
+    }
+
+    private void MoreOptions_Expanding(Expander sender, ExpanderExpandingEventArgs args) => SaveMoreOptionsState(true);
+
+    private void MoreOptions_Collapsed(Expander sender, ExpanderCollapsedEventArgs args) => SaveMoreOptionsState(false);
+
+    private static void SaveMoreOptionsState(bool expanded)
+    {
+        if (AppSettings.Current.DetailsMoreOptionsExpanded == expanded) return;
+        AppSettings.Current.DetailsMoreOptionsExpanded = expanded;
+        AppSettings.Current.Save();
+    }
+
+    /// <summary>Only the "More options" fields that differ from what MAL has, so untouched fields stay exactly as they were.</summary>
+    private ListChange ChangedExtras(ListChange change)
+    {
+        var tags = NormalizeTags(TagsBox.Text);
+        var comments = NormalizeNewLines(CommentsBox.Text);
+        var priority = Math.Max(0, PriorityBox.SelectedIndex);
+        var timesRepeated = ValueOf(TimesRepeatedBox);
+        var repeatValue = Math.Max(0, RepeatValueBox.SelectedIndex);
+
+        return change with
+        {
+            StartDate = _startDateEdited ? FormatDate(StartDatePicker.Date) : null,
+            FinishDate = _finishDateEdited ? FormatDate(FinishDatePicker.Date) : null,
+            Tags = tags != string.Join(",", _extras.Tags) ? tags : null,
+            Comments = comments != NormalizeNewLines(_extras.Comments) ? comments : null,
+            Priority = priority != _extras.Priority ? priority : null,
+            TimesRepeated = timesRepeated != _extras.TimesRepeated ? timesRepeated : null,
+            RepeatValue = repeatValue != _extras.RepeatValue ? repeatValue : null,
+        };
+    }
+
     private void FillToTotals()
     {
         if (_item is not { } item) return;
@@ -360,6 +523,7 @@ public sealed partial class DetailsPanel : UserControl
         _populating = true;
         StatusBox.SelectedIndex = Array.IndexOf(Statuses.For(_item.Kind), status);
         _populating = false;
+        UpdateRepeatingVisibility();
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -372,16 +536,18 @@ public sealed partial class DetailsPanel : UserControl
             Units: units,
             Volumes: item.IsAnime ? null : ValueOf(VolumesBox),
             IsRepeating: RepeatingBox.IsChecked == true);
+        change = ChangedExtras(change);
 
         _saving = true;
         SaveButton.IsEnabled = false;
         SaveStatusText.Text = "Saving…";
         try
         {
-            await MediaActions.SaveAsync(item, change);
+            var savedExtras = await MediaActions.SaveAsync(item, change);
             _saving = false;
             if (_item == item)
             {
+                _extras = savedExtras;
                 LoadMyListControls();
                 SaveStatusText.Text = "Saved";
             }
@@ -418,7 +584,11 @@ public sealed partial class DetailsPanel : UserControl
         try
         {
             await MediaActions.RemoveAsync(item);
-            if (_item == item) LoadMyListControls();
+            if (_item == item)
+            {
+                _extras = ListEntryExtras.Empty;
+                LoadMyListControls();
+            }
         }
         catch (Exception ex)
         {

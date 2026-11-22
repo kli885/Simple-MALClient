@@ -23,9 +23,11 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
     private const string ListFields = "list_status," + NodeFields;
     private const string BrowseFields = NodeFields + ",my_list_status";
 
+    // my_list_status only includes priority, tags, comments etc. when they're asked for explicitly.
     private const string DetailFields =
         "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity," +
-        "num_list_users,num_scoring_users,media_type,status,genres,my_list_status,num_episodes,start_season," +
+        "num_list_users,num_scoring_users,media_type,status,genres,num_episodes,start_season," +
+        "my_list_status{start_date,finish_date,priority,num_times_rewatched,rewatch_value,tags,comments}," +
         "broadcast,source,average_episode_duration,rating,studios,background,related_anime,related_manga,recommendations";
 
     private const string MangaNodeFields =
@@ -35,7 +37,8 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
 
     private const string MangaDetailFields =
         "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity," +
-        "num_list_users,num_scoring_users,media_type,status,genres,my_list_status,num_volumes,num_chapters," +
+        "num_list_users,num_scoring_users,media_type,status,genres,num_volumes,num_chapters," +
+        "my_list_status{start_date,finish_date,priority,num_times_reread,reread_value,tags,comments}," +
         "authors{first_name,last_name},serialization{name},background,related_anime,related_manga,recommendations";
 
     /// <summary>The signed-in user's whole anime list, all statuses.</summary>

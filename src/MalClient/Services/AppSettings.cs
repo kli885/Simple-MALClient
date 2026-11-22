@@ -11,6 +11,9 @@ public sealed class AppSettings
 
     public double DetailsPanelWidth { get; set; } = 440;
 
+    /// <summary>Whether the details panel's "More options" section is open.</summary>
+    public bool DetailsMoreOptionsExpanded { get; set; }
+
     private static AppSettings Load()
     {
         try

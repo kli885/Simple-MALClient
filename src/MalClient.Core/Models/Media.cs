@@ -165,40 +165,75 @@ public sealed class MangaListStatus
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 
-/// <summary>Fields to change on the user's anime list. Null fields are left unchanged.</summary>
-public sealed class AnimeListUpdate
+/// <summary>List fields anime and manga share. Null fields are left unchanged.</summary>
+public abstract class ListUpdateBase
 {
     public string? Status { get; set; }
     public int? Score { get; set; }
-    public int? NumWatchedEpisodes { get; set; }
-    public bool? IsRewatching { get; set; }
+    /// <summary>"yyyy-MM-dd"; an empty string clears the date.</summary>
+    public string? StartDate { get; set; }
+    /// <summary>"yyyy-MM-dd"; an empty string clears the date.</summary>
+    public string? FinishDate { get; set; }
+    /// <summary>0 = Low, 1 = Medium, 2 = High.</summary>
+    public int? Priority { get; set; }
+    /// <summary>Comma-separated, e.g. "favourites,winter 2024".</summary>
+    public string? Tags { get; set; }
+    public string? Comments { get; set; }
 
     internal IEnumerable<KeyValuePair<string, string>> ToForm()
     {
         if (Status is not null) yield return new("status", Status);
         if (Score is not null) yield return new("score", Score.Value.ToString());
+        foreach (var field in KindSpecificFields())
+            yield return field;
+        if (StartDate is not null) yield return new("start_date", StartDate);
+        if (FinishDate is not null) yield return new("finish_date", FinishDate);
+        if (Priority is not null) yield return new("priority", Priority.Value.ToString());
+        if (Tags is not null) yield return new("tags", Tags);
+        if (Comments is not null) yield return new("comments", Comments);
+    }
+
+    private protected abstract IEnumerable<KeyValuePair<string, string>> KindSpecificFields();
+
+    private protected static string Bool(bool value) => value ? "true" : "false";
+}
+
+/// <summary>Fields to change on the user's anime list. Null fields are left unchanged.</summary>
+public sealed class AnimeListUpdate : ListUpdateBase
+{
+    public int? NumWatchedEpisodes { get; set; }
+    public bool? IsRewatching { get; set; }
+    public int? NumTimesRewatched { get; set; }
+    /// <summary>0 = not set, 1 = Very low … 5 = Very high.</summary>
+    public int? RewatchValue { get; set; }
+
+    private protected override IEnumerable<KeyValuePair<string, string>> KindSpecificFields()
+    {
         // Note: the request field is num_watched_episodes, the response field is num_episodes_watched.
         if (NumWatchedEpisodes is not null) yield return new("num_watched_episodes", NumWatchedEpisodes.Value.ToString());
-        if (IsRewatching is not null) yield return new("is_rewatching", IsRewatching.Value ? "true" : "false");
+        if (IsRewatching is not null) yield return new("is_rewatching", Bool(IsRewatching.Value));
+        if (NumTimesRewatched is not null) yield return new("num_times_rewatched", NumTimesRewatched.Value.ToString());
+        if (RewatchValue is not null) yield return new("rewatch_value", RewatchValue.Value.ToString());
     }
 }
 
 /// <summary>Fields to change on the user's manga list. Null fields are left unchanged.</summary>
-public sealed class MangaListUpdate
+public sealed class MangaListUpdate : ListUpdateBase
 {
-    public string? Status { get; set; }
-    public int? Score { get; set; }
     public int? NumVolumesRead { get; set; }
     public int? NumChaptersRead { get; set; }
     public bool? IsRereading { get; set; }
+    public int? NumTimesReread { get; set; }
+    /// <summary>0 = not set, 1 = Very low … 5 = Very high.</summary>
+    public int? RereadValue { get; set; }
 
-    internal IEnumerable<KeyValuePair<string, string>> ToForm()
+    private protected override IEnumerable<KeyValuePair<string, string>> KindSpecificFields()
     {
-        if (Status is not null) yield return new("status", Status);
-        if (Score is not null) yield return new("score", Score.Value.ToString());
         if (NumVolumesRead is not null) yield return new("num_volumes_read", NumVolumesRead.Value.ToString());
         if (NumChaptersRead is not null) yield return new("num_chapters_read", NumChaptersRead.Value.ToString());
-        if (IsRereading is not null) yield return new("is_rereading", IsRereading.Value ? "true" : "false");
+        if (IsRereading is not null) yield return new("is_rereading", Bool(IsRereading.Value));
+        if (NumTimesReread is not null) yield return new("num_times_reread", NumTimesReread.Value.ToString());
+        if (RereadValue is not null) yield return new("reread_value", RereadValue.Value.ToString());
     }
 }
 

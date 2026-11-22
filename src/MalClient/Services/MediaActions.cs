@@ -8,22 +8,51 @@ namespace MalClient.Services;
 /// <summary>
 /// A change to the user's list entry. Null fields are left as they are.
 /// "Units" are episodes for anime and chapters for manga; volumes only apply to manga.
+/// "Repeat" means rewatch (anime) or reread (manga).
 /// </summary>
 public sealed record ListChange(
     string? Status = null,
     int? Score = null,
     int? Units = null,
     int? Volumes = null,
-    bool? IsRepeating = null);
+    bool? IsRepeating = null,
+    string? StartDate = null,
+    string? FinishDate = null,
+    int? Priority = null,
+    int? TimesRepeated = null,
+    int? RepeatValue = null,
+    string? Tags = null,
+    string? Comments = null);
+
+/// <summary>The less common list fields (the website's "advanced" section), as last loaded or saved.</summary>
+public sealed record ListEntryExtras(
+    string? StartDate,
+    string? FinishDate,
+    int Priority,
+    int TimesRepeated,
+    int RepeatValue,
+    IReadOnlyList<string> Tags,
+    string Comments)
+{
+    public static readonly ListEntryExtras Empty = new(null, null, 0, 0, 0, [], "");
+
+    public static ListEntryExtras From(AnimeListStatus? s) => s is null ? Empty : new(
+        s.StartDate, s.FinishDate, s.Priority, s.NumTimesRewatched, s.RewatchValue, s.Tags ?? [], s.Comments ?? "");
+
+    public static ListEntryExtras From(MangaListStatus? s) => s is null ? Empty : new(
+        s.StartDate, s.FinishDate, s.Priority, s.NumTimesReread, s.RereadValue, s.Tags ?? [], s.Comments ?? "");
+}
 
 /// <summary>List edits shared by the card quick menu and the details panel.</summary>
 public static class MediaActions
 {
-    /// <summary>Saves the change to MyAnimeList and updates the item. Throws if MAL rejects it.</summary>
-    public static async Task SaveAsync(MediaItem item, ListChange change)
+    /// <summary>Saves the change to MyAnimeList, updates the item, and returns the saved extra fields.
+    /// Throws if MAL rejects it.</summary>
+    public static async Task<ListEntryExtras> SaveAsync(MediaItem item, ListChange change)
     {
         var api = AppServices.RequireApi();
         bool statusChanged;
+        ListEntryExtras extras;
         if (item.IsAnime)
         {
             var saved = await api.UpdateMyAnimeListStatusAsync(item.Id, new AnimeListUpdate
@@ -32,8 +61,16 @@ public static class MediaActions
                 Score = change.Score,
                 NumWatchedEpisodes = change.Units,
                 IsRewatching = change.IsRepeating,
+                StartDate = change.StartDate,
+                FinishDate = change.FinishDate,
+                Priority = change.Priority,
+                NumTimesRewatched = change.TimesRepeated,
+                RewatchValue = change.RepeatValue,
+                Tags = change.Tags,
+                Comments = change.Comments,
             }, CancellationToken.None);
             statusChanged = item.ApplyListStatus(saved);
+            extras = ListEntryExtras.From(saved);
         }
         else
         {
@@ -44,10 +81,19 @@ public static class MediaActions
                 NumChaptersRead = change.Units,
                 NumVolumesRead = change.Volumes,
                 IsRereading = change.IsRepeating,
+                StartDate = change.StartDate,
+                FinishDate = change.FinishDate,
+                Priority = change.Priority,
+                NumTimesReread = change.TimesRepeated,
+                RereadValue = change.RepeatValue,
+                Tags = change.Tags,
+                Comments = change.Comments,
             }, CancellationToken.None);
             statusChanged = item.ApplyListStatus(saved);
+            extras = ListEntryExtras.From(saved);
         }
         if (statusChanged) AppServices.Store.NotifyListChanged();
+        return extras;
     }
 
     /// <summary>Removes the title from the user's list. Throws if MAL rejects it.</summary>
