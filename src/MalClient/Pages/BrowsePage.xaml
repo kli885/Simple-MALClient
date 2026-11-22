@@ -6,13 +6,14 @@
     xmlns:vm="using:MalClient.ViewModels">
 
     <Page.Resources>
-        <DataTemplate x:Key="CardTemplate" x:DataType="vm:AnimeItem">
-            <controls:AnimeCard Item="{x:Bind}" />
+        <DataTemplate x:Key="CardTemplate" x:DataType="vm:MediaItem">
+            <controls:MediaCard Item="{x:Bind}" />
         </DataTemplate>
     </Page.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
@@ -45,19 +46,47 @@
             </StackPanel>
         </StackPanel>
 
+        <!-- Top Anime categories, only shown on the Top Anime page -->
+        <ScrollViewer
+            x:Name="RankingTabsScroller"
+            Grid.Row="1"
+            Margin="16,0,24,0"
+            HorizontalScrollBarVisibility="Hidden"
+            HorizontalScrollMode="Auto"
+            VerticalScrollBarVisibility="Disabled"
+            VerticalScrollMode="Disabled"
+            Visibility="Collapsed">
+            <SelectorBar x:Name="RankingTabs" SelectionChanged="RankingTabs_SelectionChanged">
+                <SelectorBarItem Tag="all" Text="General" />
+                <SelectorBarItem Tag="airing" Text="Airing" />
+                <SelectorBarItem Tag="upcoming" Text="Upcoming" />
+                <SelectorBarItem Tag="tv" Text="TV Series" />
+                <SelectorBarItem Tag="movie" Text="Movies" />
+                <SelectorBarItem Tag="ova" Text="OVAs" />
+                <SelectorBarItem Tag="bypopularity" Text="Popular" />
+                <SelectorBarItem Tag="favorite" Text="Favourites" />
+            </SelectorBar>
+        </ScrollViewer>
+
         <GridView
             x:Name="AnimeGrid"
-            Grid.Row="1"
-            Padding="24,8,24,8"
+            Grid.Row="2"
+            Padding="12,8,12,8"
             IsItemClickEnabled="True"
             ItemClick="AnimeGrid_ItemClick"
             ItemTemplate="{StaticResource CardTemplate}"
-            SelectionMode="None" />
+            SelectionMode="None" >
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid HorizontalAlignment="Center" Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+        </GridView>
 
-        <ProgressRing x:Name="LoadingRing" Grid.Row="1" IsActive="False" />
+        <ProgressRing x:Name="LoadingRing" Grid.Row="2" IsActive="False" />
         <TextBlock
             x:Name="EmptyText"
-            Grid.Row="1"
+            Grid.Row="2"
             MaxWidth="500"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"

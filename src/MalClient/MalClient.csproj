@@ -29,6 +29,12 @@
     <ProjectReference Include="..\MalClient.Core\MalClient.Core.csproj" />
   </ItemGroup>
 
+  <!-- Let `dotnet watch` notice XAML edits (it only watches .cs files by default).
+       bin/obj are excluded because the build writes its own copies of the .xaml files there. -->
+  <ItemGroup>
+    <Watch Include="**\*.xaml" Exclude="$(DefaultItemExcludes)" />
+  </ItemGroup>
+
   <!-- Your MyAnimeList Client ID lives in ClientId.txt (git-ignored); it's copied next to the .exe. -->
   <ItemGroup>
     <None Include="ClientId.txt" Condition="Exists('ClientId.txt')" CopyToOutputDirectory="PreserveNewest" />

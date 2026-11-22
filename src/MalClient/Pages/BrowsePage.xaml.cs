@@ -11,14 +11,18 @@ namespace MalClient.Pages;
 
 public enum BrowseKind { Search, Seasonal, Ranking, Suggestions }
 
-public sealed record BrowseRequest(BrowseKind Kind, string? RankingType = null);
+public sealed record BrowseRequest(BrowseKind Kind);
 
 /// <summary>Any grid of anime that isn't the user's own list: search, seasonal, top, recommendations.</summary>
 public sealed partial class BrowsePage : Page
 {
     private static readonly string[] Seasons = ["winter", "spring", "summer", "fall"];
 
+    // Remembered while the app is open, so going back to Top Anime reopens the same category.
+    private static string _rankingType = "all";
+
     private BrowseRequest _request = new(BrowseKind.Search);
+    private bool _selectingTab;
     private CancellationTokenSource? _loadCts;
     private string _query = "";
     private int _year;
@@ -42,10 +46,20 @@ public sealed partial class BrowsePage : Page
             BrowseKind.Search => "Search",
             BrowseKind.Seasonal => "Seasonal Anime",
             BrowseKind.Suggestions => "Recommendations for you",
-            _ => RankingTitle(_request.RankingType),
+            _ => "Top Anime",
         };
         SearchBox.Visibility = Ui.VisibleIf(_request.Kind == BrowseKind.Search);
         SeasonPicker.Visibility = Ui.VisibleIf(_request.Kind == BrowseKind.Seasonal);
+        RankingTabsScroller.Visibility = Ui.VisibleIf(_request.Kind == BrowseKind.Ranking);
+
+        if (_request.Kind == BrowseKind.Ranking)
+        {
+            // Highlight the remembered category without triggering a second load.
+            _selectingTab = true;
+            RankingTabs.SelectedItem = RankingTabs.Items.FirstOrDefault(i => (string)i.Tag == _rankingType)
+                                       ?? RankingTabs.Items[0];
+            _selectingTab = false;
+        }
 
         if (_request.Kind == BrowseKind.Search)
         {
@@ -64,18 +78,13 @@ public sealed partial class BrowsePage : Page
         _loadCts?.Cancel();
     }
 
-    private static string RankingTitle(string? type) => type switch
+    private async void RankingTabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        "airing" => "Top Airing",
-        "upcoming" => "Top Upcoming",
-        "tv" => "Top TV Series",
-        "movie" => "Top Movies",
-        "ova" => "Top OVAs",
-        "special" => "Top Specials",
-        "bypopularity" => "Most Popular",
-        "favorite" => "Most Favourited",
-        _ => "Top Anime",
-    };
+        if (_selectingTab || _request.Kind != BrowseKind.Ranking) return;
+        if (sender.SelectedItem?.Tag is not string type || type == _rankingType) return;
+        _rankingType = type;
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -94,7 +103,7 @@ public sealed partial class BrowsePage : Page
                 BrowseKind.Search => await api.SearchAnimeAsync(_query, cts.Token),
                 BrowseKind.Seasonal => await api.GetSeasonalAnimeAsync(_year, Seasons[_seasonIndex], cts.Token),
                 BrowseKind.Suggestions => await api.GetSuggestionsAsync(cts.Token),
-                _ => await api.GetRankingAsync(_request.RankingType ?? "all", cts.Token),
+                _ => await api.GetRankingAsync(_rankingType, cts.Token),
             };
             if (cts.IsCancellationRequested) return;
 
@@ -153,5 +162,5 @@ public sealed partial class BrowsePage : Page
     }
 
     private void AnimeGrid_ItemClick(object sender, ItemClickEventArgs e) =>
-        MainWindow.Instance.ShowDetails((AnimeItem)e.ClickedItem);
+        MainWindow.Instance.ShowDetails((MediaItem)e.ClickedItem);
 }

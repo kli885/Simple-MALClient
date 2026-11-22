@@ -23,7 +23,7 @@ public sealed partial class CalendarPage : Page
         LoadingRing.IsActive = true;
         try
         {
-            await AppServices.Store.LoadMyListAsync(force: false);
+            await AppServices.Store.LoadMyListAsync(MediaKind.Anime, force: false);
             Build();
         }
         catch (Exception ex)
@@ -38,7 +38,7 @@ public sealed partial class CalendarPage : Page
 
     private void Build()
     {
-        var airing = AppServices.Store.ListItems
+        var airing = AppServices.Store.ListItems(MediaKind.Anime)
             .Where(i => i.MyStatus == Statuses.Watching && i.AiringStatus == "currently_airing")
             .Select(i => (Item: i, Slot: Formatting.BroadcastLocal(i.Broadcast)))
             .Where(x => x.Slot is not null)
@@ -80,7 +80,7 @@ public sealed partial class CalendarPage : Page
         }
     }
 
-    private static UIElement Entry(AnimeItem item, TimeOnly? time)
+    private static UIElement Entry(MediaItem item, TimeOnly? time)
     {
         var card = new Grid
         {

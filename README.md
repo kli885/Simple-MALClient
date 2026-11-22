@@ -6,9 +6,10 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
 
 ## Features
 
-- Your anime list as a poster grid, with Watching / Completed / On hold / Dropped / Plan to watch / All tabs and sorting
-- Details panel: synopsis, stats, related anime and recommendations, plus editing your status, episodes, score and rewatching
-- Quick actions on each card: +1 episode, change status
+- Your anime and manga lists as poster grids, with status tabs and sorting
+- Resizable details panel: synopsis, stats, related anime/manga and recommendations, plus editing your status,
+  episodes or chapters/volumes, score and rewatching/rereading
+- Quick actions on each card: +1 episode/chapter, change status
 - Search, Seasonal Anime, Top Anime (General, Airing, Upcoming, TV, Movies, OVAs, Popular, Favourites), Recommendations
 - Calendar of the shows you're watching, by the day they air in your time zone
 
@@ -25,6 +26,12 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
 
    ```
    dotnet run --project src/MalClient
+   ```
+
+   To have the app rebuild and restart whenever you save a file, use:
+
+   ```
+   dotnet watch --no-hot-reload --project src/MalClient
    ```
 
    Or open `MalClient.sln` in Visual Studio 2022 with the "Windows application development" workload.

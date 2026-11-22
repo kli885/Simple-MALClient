@@ -5,26 +5,35 @@ using MalClient.Services;
 using MalClient.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace MalClient.Controls;
 
-/// <summary>The right-hand panel: anime details plus editing your list entry.</summary>
+/// <summary>The right-hand panel: anime or manga details plus editing your list entry.</summary>
 public sealed partial class DetailsPanel : UserControl
 {
-    private AnimeItem? _item;
+    private const double MinPanelWidth = 340;
+    private const double MinRoomForGrid = 440; // keep at least this much of the window for the cards
+
+    private MediaItem? _item;
+    private MediaKind? _statusOptionsKind;
     private CancellationTokenSource? _loadCts;
     private bool _populating;
     private bool _saving;
+
+    private bool _resizing;
+    private double _resizeStartX;
+    private double _resizeStartWidth;
 
     public event EventHandler? CloseRequested;
 
     public DetailsPanel()
     {
         InitializeComponent();
+        Width = Math.Max(MinPanelWidth, AppSettings.Current.DetailsPanelWidth);
 
-        foreach (var status in Statuses.All)
-            StatusBox.Items.Add(new ComboBoxItem { Content = Statuses.Display(status), Tag = status });
         for (var score = 0; score <= 10; score++)
             ScoreBox.Items.Add(new ComboBoxItem { Content = Formatting.ScoreLabel(score) });
 
@@ -36,9 +45,7 @@ public sealed partial class DetailsPanel : UserControl
         };
     }
 
-    public AnimeItem? CurrentItem => _item;
-
-    public async void Show(AnimeItem item)
+    public async void Show(MediaItem item)
     {
         _item = item;
         _loadCts?.Cancel();
@@ -51,14 +58,29 @@ public sealed partial class DetailsPanel : UserControl
 
         try
         {
-            var anime = await AppServices.RequireApi().GetAnimeDetailsAsync(item.Id, cts.Token);
-            if (cts.IsCancellationRequested) return;
+            var api = AppServices.RequireApi();
+            MediaBase media;
+            MediaItem storeItem;
+            bool statusChanged;
+            if (item.IsAnime)
+            {
+                var anime = await api.GetAnimeDetailsAsync(item.Id, cts.Token);
+                if (cts.IsCancellationRequested) return;
+                (storeItem, statusChanged) = AppServices.Store.Upsert(anime, anime.MyListStatus);
+                media = anime;
+            }
+            else
+            {
+                var manga = await api.GetMangaDetailsAsync(item.Id, cts.Token);
+                if (cts.IsCancellationRequested) return;
+                (storeItem, statusChanged) = AppServices.Store.Upsert(manga, manga.MyListStatus);
+                media = manga;
+            }
 
-            var (storeItem, statusChanged) = AppServices.Store.Upsert(anime, anime.MyListStatus);
             _item = storeItem;
             if (statusChanged) AppServices.Store.NotifyListChanged();
 
-            Populate(anime);
+            Populate(media);
             ContentScroller.Visibility = Visibility.Visible;
             ContentScroller.ChangeView(null, 0, null, disableAnimation: true);
         }
@@ -78,35 +100,49 @@ public sealed partial class DetailsPanel : UserControl
         }
     }
 
-    private void Populate(Anime a)
+    // ---- Details ----
+
+    private void Populate(MediaBase m)
     {
-        TitleText.Text = a.Title;
-        var picture = a.MainPicture?.Large ?? a.MainPicture?.Medium;
+        TitleText.Text = m.Title;
+        var picture = m.MainPicture?.Large ?? m.MainPicture?.Medium;
         Poster.Source = picture is null ? null : new BitmapImage(new Uri(picture));
 
-        ScoreText.Text = a.Mean is > 0 ? a.Mean.Value.ToString("0.00") : "N/A";
-        ScoredByText.Text = a.NumScoringUsers is > 0 ? $"{a.NumScoringUsers:N0} ratings" : "";
-        RankText.Text = a.Rank is > 0 ? $"#{a.Rank:N0}" : "N/A";
-        PopularityText.Text = a.Popularity is > 0 ? $"#{a.Popularity:N0}" : "N/A";
-        MembersText.Text = a.NumListUsers is > 0 ? a.NumListUsers.Value.ToString("N0") : "N/A";
+        ScoreText.Text = m.Mean is > 0 ? m.Mean.Value.ToString("0.00") : "N/A";
+        ScoredByText.Text = m.NumScoringUsers is > 0 ? $"{m.NumScoringUsers:N0} ratings" : "";
+        RankText.Text = m.Rank is > 0 ? $"#{m.Rank:N0}" : "N/A";
+        PopularityText.Text = m.Popularity is > 0 ? $"#{m.Popularity:N0}" : "N/A";
+        MembersText.Text = m.NumListUsers is > 0 ? m.NumListUsers.Value.ToString("N0") : "N/A";
 
         var altTitles = new List<string>();
-        if (!string.IsNullOrWhiteSpace(a.AlternativeTitles?.En) && a.AlternativeTitles.En != a.Title)
-            altTitles.Add(a.AlternativeTitles.En);
-        if (!string.IsNullOrWhiteSpace(a.AlternativeTitles?.Ja))
-            altTitles.Add(a.AlternativeTitles.Ja);
+        if (!string.IsNullOrWhiteSpace(m.AlternativeTitles?.En) && m.AlternativeTitles.En != m.Title)
+            altTitles.Add(m.AlternativeTitles.En);
+        if (!string.IsNullOrWhiteSpace(m.AlternativeTitles?.Ja))
+            altTitles.Add(m.AlternativeTitles.Ja);
         AltTitlesText.Text = string.Join("\n", altTitles);
         AltTitlesText.Visibility = Ui.VisibleIf(altTitles.Count > 0);
 
-        SynopsisText.Text = string.IsNullOrWhiteSpace(a.Synopsis) ? "No synopsis yet." : a.Synopsis.Trim();
-        BackgroundText.Text = a.Background?.Trim() ?? "";
-        BackgroundSection.Visibility = Ui.VisibleIf(!string.IsNullOrWhiteSpace(a.Background));
+        SynopsisText.Text = string.IsNullOrWhiteSpace(m.Synopsis) ? "No synopsis yet." : m.Synopsis.Trim();
+        BackgroundText.Text = m.Background?.Trim() ?? "";
+        BackgroundSection.Visibility = Ui.VisibleIf(!string.IsNullOrWhiteSpace(m.Background));
 
         InfoPanel.Children.Clear();
+        if (m is Anime anime) AddAnimeInfo(anime);
+        else if (m is Manga manga) AddMangaInfo(manga);
+
+        PopulateRelated(m);
+        PopulateRecommendations(m);
+
+        MalLink.NavigateUri = new Uri(_item!.MalUrl);
+        LoadMyListControls();
+    }
+
+    private void AddAnimeInfo(Anime a)
+    {
         AddInfo("Type", Formatting.MediaType(a.MediaType));
         AddInfo("Episodes", a.NumEpisodes is > 0 ? a.NumEpisodes.Value.ToString() : "Unknown");
         AddInfo("Status", Formatting.AiringStatus(a.Status));
-        AddInfo("Aired", AiredText(a));
+        AddInfo("Aired", DateRange(a, a.MediaType == "movie"));
         AddInfo("Premiered", Formatting.Season(a.StartSeason));
         AddInfo("Broadcast", Formatting.BroadcastText(a.Broadcast));
         AddInfo("Studios", string.Join(", ", a.Studios?.Select(s => s.Name) ?? []));
@@ -114,66 +150,102 @@ public sealed partial class DetailsPanel : UserControl
         AddInfo("Genres", string.Join(", ", a.Genres?.Select(g => g.Name) ?? []));
         AddInfo("Duration", Formatting.EpisodeDuration(a.AverageEpisodeDuration));
         AddInfo("Rating", Formatting.Rating(a.Rating));
-
-        RelatedPanel.Children.Clear();
-        foreach (var group in (a.RelatedAnime ?? []).GroupBy(r => r.RelationTypeFormatted ?? Formatting.Humanize(r.RelationType)))
-        {
-            RelatedPanel.Children.Add(new TextBlock
-            {
-                Text = group.Key,
-                FontSize = 12,
-                Margin = new Thickness(0, 6, 0, 0),
-                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-            });
-            foreach (var related in group)
-                RelatedPanel.Children.Add(AnimeLink(related.Node, null));
-        }
-        RelatedSection.Visibility = Ui.VisibleIf(RelatedPanel.Children.Count > 0);
-
-        RecommendationsPanel.Children.Clear();
-        foreach (var rec in (a.Recommendations ?? []).Take(10))
-            RecommendationsPanel.Children.Add(AnimeLink(rec.Node, $"{rec.NumRecommendations} users"));
-        RecommendationsSection.Visibility = Ui.VisibleIf(RecommendationsPanel.Children.Count > 0);
-
-        MalLink.NavigateUri = new Uri($"https://myanimelist.net/anime/{a.Id}");
-
-        LoadMyListControls();
     }
 
-    private static string AiredText(Anime a)
+    private void AddMangaInfo(Manga m)
     {
-        if (string.IsNullOrEmpty(a.StartDate)) return "";
-        if (a.MediaType == "movie" || a.StartDate == a.EndDate) return a.StartDate;
-        return $"{a.StartDate} to {(string.IsNullOrEmpty(a.EndDate) ? "?" : a.EndDate)}";
+        AddInfo("Type", Formatting.MediaType(m.MediaType));
+        AddInfo("Volumes", m.NumVolumes is > 0 ? m.NumVolumes.Value.ToString() : "Unknown");
+        AddInfo("Chapters", m.NumChapters is > 0 ? m.NumChapters.Value.ToString() : "Unknown");
+        AddInfo("Status", Formatting.AiringStatus(m.Status));
+        AddInfo("Published", DateRange(m, m.MediaType == "one_shot"));
+        AddInfo("Authors", string.Join(", ", m.Authors?.Select(a =>
+            string.IsNullOrWhiteSpace(a.Role) ? a.Node.FullName : $"{a.Node.FullName} ({a.Role})") ?? []));
+        AddInfo("Serialization", string.Join(", ", m.Serialization?.Select(s => s.Node.Name) ?? []));
+        AddInfo("Genres", string.Join(", ", m.Genres?.Select(g => g.Name) ?? []));
+    }
+
+    private static string DateRange(MediaBase m, bool singleDate)
+    {
+        if (string.IsNullOrEmpty(m.StartDate)) return "";
+        if (singleDate || m.StartDate == m.EndDate) return m.StartDate;
+        return $"{m.StartDate} to {(string.IsNullOrEmpty(m.EndDate) ? "?" : m.EndDate)}";
     }
 
     private void AddInfo(string label, string value)
     {
         if (string.IsNullOrWhiteSpace(value)) return;
         var row = new Grid { ColumnSpacing = 12 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.Children.Add(new TextBlock
-        {
-            Text = label,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-        });
+        row.Children.Add(new TextBlock { Text = label, Foreground = SecondaryText });
         var valueText = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         Grid.SetColumn(valueText, 1);
         row.Children.Add(valueText);
         InfoPanel.Children.Add(row);
     }
 
-    private HyperlinkButton AnimeLink(Anime node, string? suffix)
+    /// <summary>Related anime and manga together, grouped by relation ("Sequel", "Adaptation", …).</summary>
+    private void PopulateRelated(MediaBase m)
+    {
+        var links = (m.RelatedAnime ?? [])
+            .Select(r => (Group: Relation(r.RelationTypeFormatted, r.RelationType), r.Node.Title, Kind: MediaKind.Anime,
+                Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node))))
+            .Concat((m.RelatedManga ?? [])
+                .Select(r => (Group: Relation(r.RelationTypeFormatted, r.RelationType), r.Node.Title, Kind: MediaKind.Manga,
+                    Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node)))));
+
+        RelatedPanel.Children.Clear();
+        foreach (var group in links.GroupBy(l => l.Group))
+        {
+            RelatedPanel.Children.Add(new TextBlock
+            {
+                Text = group.Key,
+                FontSize = 12,
+                Margin = new Thickness(0, 6, 0, 0),
+                Foreground = SecondaryText,
+            });
+            foreach (var link in group)
+            {
+                // Say "(Manga)" / "(Anime)" when the link leads to the other kind.
+                var suffix = link.Kind == _item!.Kind ? null : link.Kind.ToString();
+                RelatedPanel.Children.Add(Link(link.Title, suffix, link.Open));
+            }
+        }
+        RelatedSection.Visibility = Ui.VisibleIf(RelatedPanel.Children.Count > 0);
+    }
+
+    private static string Relation(string? formatted, string? raw) => formatted ?? Formatting.Humanize(raw);
+
+    private void PopulateRecommendations(MediaBase m)
+    {
+        var recs = m switch
+        {
+            Anime a => (a.Recommendations ?? []).Select(r => (r.Node.Title, r.NumRecommendations,
+                Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node)))),
+            Manga g => (g.Recommendations ?? []).Select(r => (r.Node.Title, r.NumRecommendations,
+                Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node)))),
+            _ => [],
+        };
+
+        RecommendationsPanel.Children.Clear();
+        foreach (var rec in recs.Take(10))
+            RecommendationsPanel.Children.Add(Link(rec.Title, $"{rec.NumRecommendations} users", rec.Open));
+        RecommendationsSection.Visibility = Ui.VisibleIf(RecommendationsPanel.Children.Count > 0);
+    }
+
+    private HyperlinkButton Link(string title, string? suffix, Func<MediaItem> open)
     {
         var link = new HyperlinkButton
         {
-            Content = suffix is null ? node.Title : $"{node.Title}  ({suffix})",
+            Content = suffix is null ? title : $"{title}  ({suffix})",
             Padding = new Thickness(4, 2, 4, 2),
         };
-        link.Click += (_, _) => Show(AppServices.Store.GetOrCreate(node));
+        link.Click += (_, _) => Show(open());
         return link;
     }
+
+    private static Brush SecondaryText => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 
     // ---- My list editing ----
 
@@ -183,12 +255,30 @@ public sealed partial class DetailsPanel : UserControl
         _populating = true;
         try
         {
-            StatusBox.SelectedIndex = item.IsOnList ? Array.IndexOf(Statuses.All, item.MyStatus) : -1;
-            EpisodesBox.Maximum = item.NumEpisodes > 0 ? item.NumEpisodes : double.MaxValue;
-            EpisodesBox.Value = item.MyEpisodes;
-            TotalEpisodesText.Text = $"of {item.EpisodesTotalText}";
+            // Anime and manga have different status names (Watching vs Reading).
+            if (_statusOptionsKind != item.Kind)
+            {
+                StatusBox.Items.Clear();
+                foreach (var status in Statuses.For(item.Kind))
+                    StatusBox.Items.Add(new ComboBoxItem { Content = Statuses.Display(status), Tag = status });
+                _statusOptionsKind = item.Kind;
+            }
+
+            StatusBox.SelectedIndex = item.IsOnList ? Array.IndexOf(Statuses.For(item.Kind), item.MyStatus) : -1;
+
+            UnitsBox.Header = item.IsAnime ? "Episodes" : "Chapters";
+            UnitsBox.Maximum = item.TotalUnits > 0 ? item.TotalUnits : double.MaxValue;
+            UnitsBox.Value = item.MyUnits;
+            TotalUnitsText.Text = $"of {item.TotalUnitsText}";
+
+            VolumesPanel.Visibility = Ui.VisibleIf(!item.IsAnime);
+            VolumesBox.Maximum = item.NumVolumes > 0 ? item.NumVolumes : double.MaxValue;
+            VolumesBox.Value = item.MyVolumes;
+            TotalVolumesText.Text = $"of {(item.NumVolumes > 0 ? item.NumVolumes : "?")}";
+
             ScoreBox.SelectedIndex = item.MyScore;
-            RewatchingBox.IsChecked = item.IsRewatching;
+            RepeatingBox.Content = item.IsAnime ? "Rewatching" : "Rereading";
+            RepeatingBox.IsChecked = item.IsRepeating;
 
             SaveButton.Content = item.IsOnList ? "Save" : "Add to list";
             SaveButton.IsEnabled = !item.IsOnList;
@@ -203,7 +293,7 @@ public sealed partial class DetailsPanel : UserControl
 
     private string? SelectedStatus => (StatusBox.SelectedItem as ComboBoxItem)?.Tag as string;
 
-    private int SelectedEpisodes => double.IsNaN(EpisodesBox.Value) ? 0 : (int)EpisodesBox.Value;
+    private static int ValueOf(NumberBox box) => double.IsNaN(box.Value) ? 0 : (int)box.Value;
 
     private void MarkDirty()
     {
@@ -214,21 +304,37 @@ public sealed partial class DetailsPanel : UserControl
     private void StatusBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_populating || _item is null) return;
-        // Marking as completed fills in all episodes, like the website does.
-        if (SelectedStatus == Statuses.Completed && _item.NumEpisodes > 0)
-            SetEpisodesQuietly(_item.NumEpisodes);
+        // Marking as completed fills in all episodes/chapters/volumes, like the website does.
+        if (SelectedStatus == Statuses.Completed)
+            FillToTotals();
         MarkDirty();
     }
 
-    private void EpisodesBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    private void UnitsBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_populating || _item is null) return;
-        var episodes = SelectedEpisodes;
+        if (_populating || _item is not { } item) return;
+        var units = ValueOf(UnitsBox);
         var status = SelectedStatus;
-        if (_item.NumEpisodes > 0 && episodes >= _item.NumEpisodes && status is null or Statuses.Watching or Statuses.PlanToWatch)
+        var notStarted = status is null || status == Statuses.Planned(item.Kind);
+
+        if (item.TotalUnits > 0 && units >= item.TotalUnits && (notStarted || status == Statuses.InProgress(item.Kind)))
+        {
             SetStatusQuietly(Statuses.Completed);
-        else if (episodes > 0 && status is null or Statuses.PlanToWatch)
-            SetStatusQuietly(Statuses.Watching);
+            FillToTotals();
+        }
+        else if (units > 0 && notStarted)
+        {
+            SetStatusQuietly(Statuses.InProgress(item.Kind));
+        }
+        MarkDirty();
+    }
+
+    private void VolumesBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_populating || _item is not { } item) return;
+        var status = SelectedStatus;
+        if (ValueOf(VolumesBox) > 0 && (status is null || status == Statuses.Planned(item.Kind)))
+            SetStatusQuietly(Statuses.InProgress(item.Kind));
         MarkDirty();
     }
 
@@ -237,42 +343,43 @@ public sealed partial class DetailsPanel : UserControl
         if (!_populating) MarkDirty();
     }
 
-    private void RewatchingBox_Click(object sender, RoutedEventArgs e) => MarkDirty();
+    private void RepeatingBox_Click(object sender, RoutedEventArgs e) => MarkDirty();
 
-    private void SetEpisodesQuietly(int value)
+    private void FillToTotals()
     {
+        if (_item is not { } item) return;
         _populating = true;
-        EpisodesBox.Value = value;
+        if (item.TotalUnits > 0) UnitsBox.Value = item.TotalUnits;
+        if (!item.IsAnime && item.NumVolumes > 0) VolumesBox.Value = item.NumVolumes;
         _populating = false;
     }
 
     private void SetStatusQuietly(string status)
     {
+        if (_item is null) return;
         _populating = true;
-        StatusBox.SelectedIndex = Array.IndexOf(Statuses.All, status);
+        StatusBox.SelectedIndex = Array.IndexOf(Statuses.For(_item.Kind), status);
         _populating = false;
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
         if (_item is not { } item) return;
-        var update = new AnimeListUpdate
-        {
-            Status = SelectedStatus ?? (SelectedEpisodes > 0 ? Statuses.Watching : Statuses.PlanToWatch),
-            Score = Math.Max(0, ScoreBox.SelectedIndex),
-            NumWatchedEpisodes = SelectedEpisodes,
-            IsRewatching = RewatchingBox.IsChecked == true,
-        };
+        var units = ValueOf(UnitsBox);
+        var change = new ListChange(
+            Status: SelectedStatus ?? (units > 0 ? Statuses.InProgress(item.Kind) : Statuses.Planned(item.Kind)),
+            Score: Math.Max(0, ScoreBox.SelectedIndex),
+            Units: units,
+            Volumes: item.IsAnime ? null : ValueOf(VolumesBox),
+            IsRepeating: RepeatingBox.IsChecked == true);
 
         _saving = true;
         SaveButton.IsEnabled = false;
         SaveStatusText.Text = "Saving…";
         try
         {
-            var saved = await AppServices.RequireApi().UpdateMyListStatusAsync(item.Id, update, CancellationToken.None);
-            var statusChanged = item.ApplyListStatus(saved);
+            await MediaActions.SaveAsync(item, change);
             _saving = false;
-            if (statusChanged) AppServices.Store.NotifyListChanged();
             if (_item == item)
             {
                 LoadMyListControls();
@@ -310,8 +417,7 @@ public sealed partial class DetailsPanel : UserControl
 
         try
         {
-            await AppServices.RequireApi().RemoveFromMyListAsync(item.Id, CancellationToken.None);
-            if (item.ApplyListStatus(null)) AppServices.Store.NotifyListChanged();
+            await MediaActions.RemoveAsync(item);
             if (_item == item) LoadMyListControls();
         }
         catch (Exception ex)
@@ -330,5 +436,35 @@ public sealed partial class DetailsPanel : UserControl
         _loadCts?.Cancel();
         _item = null;
         CloseRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ---- Resizing by dragging the left edge ----
+
+    private void ResizeGrip_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        _resizing = ResizeGrip.CapturePointer(e.Pointer);
+        // Positions are relative to the whole window, which doesn't move while the panel resizes.
+        _resizeStartX = e.GetCurrentPoint(null).Position.X;
+        _resizeStartWidth = ActualWidth;
+        e.Handled = true;
+    }
+
+    private void ResizeGrip_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_resizing) return;
+        var x = e.GetCurrentPoint(null).Position.X;
+        var max = Math.Max(MinPanelWidth, XamlRoot.Size.Width - MinRoomForGrid);
+        // Dragging left (smaller x) makes the panel wider.
+        Width = Math.Clamp(_resizeStartWidth + (_resizeStartX - x), MinPanelWidth, max);
+        e.Handled = true;
+    }
+
+    private void ResizeGrip_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_resizing) return;
+        _resizing = false;
+        ResizeGrip.ReleasePointerCaptures();
+        AppSettings.Current.DetailsPanelWidth = Width;
+        AppSettings.Current.Save();
     }
 }

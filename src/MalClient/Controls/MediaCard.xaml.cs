@@ -6,18 +6,19 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace MalClient.Controls;
 
-public sealed partial class AnimeCard : UserControl
+/// <summary>A poster card for one anime or manga, used in every grid.</summary>
+public sealed partial class MediaCard : UserControl
 {
     public static readonly DependencyProperty ItemProperty =
-        DependencyProperty.Register(nameof(Item), typeof(AnimeItem), typeof(AnimeCard), new PropertyMetadata(null));
+        DependencyProperty.Register(nameof(Item), typeof(MediaItem), typeof(MediaCard), new PropertyMetadata(null));
 
-    public AnimeItem? Item
+    public MediaItem? Item
     {
-        get => (AnimeItem?)GetValue(ItemProperty);
+        get => (MediaItem?)GetValue(ItemProperty);
         set => SetValue(ItemProperty, value);
     }
 
-    public AnimeCard()
+    public MediaCard()
     {
         InitializeComponent();
     }
@@ -27,22 +28,22 @@ public sealed partial class AnimeCard : UserControl
         QuickMenu.Items.Clear();
         if (Item is not { } item) return;
 
-        if (item.IsOnList && (item.NumEpisodes == 0 || item.MyEpisodes < item.NumEpisodes))
+        if (item.IsOnList && (item.TotalUnits == 0 || item.MyUnits < item.TotalUnits))
         {
             var plusOne = new MenuFlyoutItem
             {
-                Text = $"+1 episode ({item.MyEpisodes + 1}/{item.EpisodesTotalText})",
+                Text = $"+1 {item.UnitName} ({item.MyUnits + 1}/{item.TotalUnitsText})",
                 Icon = new SymbolIcon(Symbol.Add),
             };
-            plusOne.Click += async (_, _) => await AnimeActions.IncrementEpisodeAsync(item);
+            plusOne.Click += async (_, _) => await MediaActions.IncrementAsync(item);
             QuickMenu.Items.Add(plusOne);
         }
 
         var statusMenu = new MenuFlyoutSubItem { Text = item.IsOnList ? "Set status" : "Add to list" };
-        foreach (var status in Statuses.All)
+        foreach (var status in Statuses.For(item.Kind))
         {
             var option = new ToggleMenuFlyoutItem { Text = Statuses.Display(status), IsChecked = item.MyStatus == status };
-            option.Click += async (_, _) => await AnimeActions.SetStatusAsync(item, status);
+            option.Click += async (_, _) => await MediaActions.SetStatusAsync(item, status);
             statusMenu.Items.Add(option);
         }
         QuickMenu.Items.Add(statusMenu);
@@ -54,7 +55,7 @@ public sealed partial class AnimeCard : UserControl
         QuickMenu.Items.Add(details);
 
         var open = new MenuFlyoutItem { Text = "View on MyAnimeList", Icon = new SymbolIcon(Symbol.Globe) };
-        open.Click += (_, _) => AnimeActions.OpenOnMal(item);
+        open.Click += (_, _) => MediaActions.OpenOnMal(item);
         QuickMenu.Items.Add(open);
     }
 }

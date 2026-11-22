@@ -26,7 +26,17 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
     private const string DetailFields =
         "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity," +
         "num_list_users,num_scoring_users,media_type,status,genres,my_list_status,num_episodes,start_season," +
-        "broadcast,source,average_episode_duration,rating,studios,background,related_anime,recommendations";
+        "broadcast,source,average_episode_duration,rating,studios,background,related_anime,related_manga,recommendations";
+
+    private const string MangaNodeFields =
+        "id,title,main_picture,alternative_titles,media_type,num_volumes,num_chapters,mean,status";
+
+    private const string MangaListFields = "list_status," + MangaNodeFields;
+
+    private const string MangaDetailFields =
+        "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity," +
+        "num_list_users,num_scoring_users,media_type,status,genres,my_list_status,num_volumes,num_chapters," +
+        "authors{first_name,last_name},serialization{name},background,related_anime,related_manga,recommendations";
 
     /// <summary>The signed-in user's whole anime list, all statuses.</summary>
     public async Task<List<AnimeEntry>> GetMyAnimeListAsync(CancellationToken ct)
@@ -67,7 +77,7 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
     public Task<MalUser> GetMyUserAsync(CancellationToken ct) => GetAsync<MalUser>($"{BaseUrl}users/@me", ct);
 
     /// <summary>Adds or updates the anime on the user's list and returns the saved entry.</summary>
-    public async Task<AnimeListStatus> UpdateMyListStatusAsync(int animeId, AnimeListUpdate update, CancellationToken ct)
+    public async Task<AnimeListStatus> UpdateMyAnimeListStatusAsync(int animeId, AnimeListUpdate update, CancellationToken ct)
     {
         var form = update.ToForm().ToList();
         using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Patch,
@@ -75,7 +85,7 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
         return (await response.Content.ReadFromJsonAsync<AnimeListStatus>(MalJson.Options, ct))!;
     }
 
-    public async Task RemoveFromMyListAsync(int animeId, CancellationToken ct)
+    public async Task RemoveAnimeFromMyListAsync(int animeId, CancellationToken ct)
     {
         try
         {
@@ -85,6 +95,46 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
         catch (MalApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
         {
             // Already not on the list; that's the outcome we wanted.
+        }
+    }
+
+    // ---- Manga ----
+
+    /// <summary>The signed-in user's whole manga list, all statuses.</summary>
+    public async Task<List<MangaEntry>> GetMyMangaListAsync(CancellationToken ct)
+    {
+        var results = new List<MangaEntry>();
+        string? url = $"{BaseUrl}users/@me/mangalist?fields={MangaListFields}&limit=1000&nsfw=true&sort=list_updated_at";
+        while (url is not null)
+        {
+            var page = await GetAsync<PagedResponse<MangaEntry>>(url, ct);
+            results.AddRange(page.Data);
+            url = page.Paging?.Next;
+        }
+        return results;
+    }
+
+    public Task<Manga> GetMangaDetailsAsync(int mangaId, CancellationToken ct) =>
+        GetAsync<Manga>($"{BaseUrl}manga/{mangaId}?fields={MangaDetailFields}", ct);
+
+    /// <summary>Adds or updates the manga on the user's list and returns the saved entry.</summary>
+    public async Task<MangaListStatus> UpdateMyMangaListStatusAsync(int mangaId, MangaListUpdate update, CancellationToken ct)
+    {
+        var form = update.ToForm().ToList();
+        using var response = await SendAsync(() => new HttpRequestMessage(HttpMethod.Patch,
+            $"{BaseUrl}manga/{mangaId}/my_list_status") { Content = new FormUrlEncodedContent(form) }, ct);
+        return (await response.Content.ReadFromJsonAsync<MangaListStatus>(MalJson.Options, ct))!;
+    }
+
+    public async Task RemoveMangaFromMyListAsync(int mangaId, CancellationToken ct)
+    {
+        try
+        {
+            using var _ = await SendAsync(() => new HttpRequestMessage(HttpMethod.Delete,
+                $"{BaseUrl}manga/{mangaId}/my_list_status"), ct);
+        }
+        catch (MalApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
         }
     }
 

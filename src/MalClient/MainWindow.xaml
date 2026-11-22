@@ -16,7 +16,7 @@
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="True"
             ItemInvoked="Nav_ItemInvoked"
-            OpenPaneLength="260"
+            OpenPaneLength="200"
             PaneDisplayMode="Left"
             Visibility="Collapsed">
             <NavigationView.MenuItems>
@@ -40,24 +40,20 @@
                         <FontIcon Glyph="&#xE8E1;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Top Anime" IsExpanded="True" SelectsOnInvoked="False">
+                <NavigationViewItem Content="Top Anime" Tag="top">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE734;" />
                     </NavigationViewItem.Icon>
-                    <NavigationViewItem.MenuItems>
-                        <NavigationViewItem Content="General" Tag="top:all" />
-                        <NavigationViewItem Content="Airing" Tag="top:airing" />
-                        <NavigationViewItem Content="Upcoming" Tag="top:upcoming" />
-                        <NavigationViewItem Content="TV Series" Tag="top:tv" />
-                        <NavigationViewItem Content="Movies" Tag="top:movie" />
-                        <NavigationViewItem Content="OVAs" Tag="top:ova" />
-                        <NavigationViewItem Content="Popular" Tag="top:bypopularity" />
-                        <NavigationViewItem Content="Favourites" Tag="top:favorite" />
-                    </NavigationViewItem.MenuItems>
                 </NavigationViewItem>
                 <NavigationViewItem Content="Calendar" Tag="calendar">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE787;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItemSeparator />
+                <NavigationViewItem Content="Manga List" Tag="manga">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE736;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -85,7 +81,6 @@
                     x:Name="Details"
                     Grid.Row="1"
                     Grid.Column="1"
-                    Width="440"
                     Visibility="Collapsed" />
             </Grid>
         </NavigationView>

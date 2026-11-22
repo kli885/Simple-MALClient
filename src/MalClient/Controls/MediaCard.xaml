@@ -1,5 +1,5 @@
 <UserControl
-    x:Class="MalClient.Controls.AnimeCard"
+    x:Class="MalClient.Controls.MediaCard"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MalClient.Controls"

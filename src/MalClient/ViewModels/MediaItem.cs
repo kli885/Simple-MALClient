@@ -1,0 +1,122 @@
+using MalClient.Core;
+using MalClient.Core.Models;
+
+namespace MalClient.ViewModels;
+
+/// <summary>
+/// One anime or manga as shown in the UI. There is a single instance per (kind, id) (see MediaStore),
+/// shared by every page, so an edit in the details panel updates every card showing that title.
+/// </summary>
+public sealed class MediaItem(MediaKind kind, int id) : Bindable
+{
+    public MediaKind Kind { get; } = kind;
+    public int Id { get; } = id;
+    public bool IsAnime => Kind == MediaKind.Anime;
+
+    public string Title { get; private set; } = "";
+    public string? EnglishTitle { get; private set; }
+    public Uri? ImageUri { get; private set; }
+    public string? MediaType { get; private set; }
+    public double Mean { get; private set; }
+    /// <summary>Airing status (anime) or publishing status (manga), e.g. "currently_airing".</summary>
+    public string? AiringStatus { get; private set; }
+
+    // Anime only
+    public int NumEpisodes { get; private set; }
+    public Broadcast? Broadcast { get; private set; }
+    public AnimeSeason? StartSeason { get; private set; }
+
+    // Manga only
+    public int NumChapters { get; private set; }
+    public int NumVolumes { get; private set; }
+
+    // The user's list entry
+    public string? MyStatus { get; private set; }
+    public int MyScore { get; private set; }
+    public int MyEpisodes { get; private set; }
+    public int MyChapters { get; private set; }
+    public int MyVolumes { get; private set; }
+    /// <summary>Rewatching (anime) or rereading (manga).</summary>
+    public bool IsRepeating { get; private set; }
+    public DateTimeOffset? UpdatedAt { get; private set; }
+
+    public bool IsOnList => MyStatus is not null;
+    public string MediaTypeText => Formatting.MediaType(MediaType);
+
+    /// <summary>Progress is counted in episodes for anime and chapters for manga.</summary>
+    public int TotalUnits => IsAnime ? NumEpisodes : NumChapters;
+    public int MyUnits => IsAnime ? MyEpisodes : MyChapters;
+    public string UnitName => IsAnime ? "episode" : "chapter";
+    public string TotalUnitsText => TotalUnits > 0 ? TotalUnits.ToString() : "?";
+    public string ProgressText => $"{MyUnits}/{TotalUnitsText}";
+    public string MalUrl => $"https://myanimelist.net/{(IsAnime ? "anime" : "manga")}/{Id}";
+
+    // The little box in the top-right corner of each card, like Drutol's: status letter, progress, your score.
+    // For titles not on your list it shows the MAL average score instead.
+    public string BadgeLine1 => IsOnList ? Statuses.Letter(MyStatus) : "";
+    public string BadgeLine2 => IsOnList ? ProgressText : Mean > 0 ? $"★ {Mean:0.00}" : "";
+    public string BadgeLine3 => IsOnList ? (MyScore > 0 ? MyScore.ToString() : "N/A") : "";
+    public bool HasBadge => IsOnList || Mean > 0;
+
+    /// <summary>Copies whatever fields this response included; absent fields keep their old values.</summary>
+    public void ApplyAnime(Anime anime)
+    {
+        ApplyCommon(anime);
+        if (anime.NumEpisodes is not null) NumEpisodes = anime.NumEpisodes.Value;
+        if (anime.Broadcast is not null) Broadcast = anime.Broadcast;
+        if (anime.StartSeason is not null) StartSeason = anime.StartSeason;
+        RaiseAll();
+    }
+
+    public void ApplyManga(Manga manga)
+    {
+        ApplyCommon(manga);
+        if (manga.NumChapters is not null) NumChapters = manga.NumChapters.Value;
+        if (manga.NumVolumes is not null) NumVolumes = manga.NumVolumes.Value;
+        RaiseAll();
+    }
+
+    private void ApplyCommon(MediaBase media)
+    {
+        if (!string.IsNullOrEmpty(media.Title)) Title = media.Title;
+        if (media.AlternativeTitles is { } alt) EnglishTitle = string.IsNullOrWhiteSpace(alt.En) ? null : alt.En;
+        var picture = media.MainPicture?.Large ?? media.MainPicture?.Medium;
+        if (picture is not null) ImageUri = new Uri(picture);
+        if (media.MediaType is not null) MediaType = media.MediaType;
+        if (media.Mean is not null) Mean = media.Mean.Value;
+        if (media.Status is not null) AiringStatus = media.Status;
+    }
+
+    /// <summary>Sets the user's anime list entry (null = not on list). Returns true if the status changed.</summary>
+    public bool ApplyListStatus(AnimeListStatus? status) => SetListEntry(
+        status?.Status, status?.Score ?? 0, status?.IsRewatching ?? false, status?.UpdatedAt,
+        episodes: status?.NumEpisodesWatched ?? 0, chapters: 0, volumes: 0);
+
+    /// <summary>Sets the user's manga list entry (null = not on list). Returns true if the status changed.</summary>
+    public bool ApplyListStatus(MangaListStatus? status) => SetListEntry(
+        status?.Status, status?.Score ?? 0, status?.IsRereading ?? false, status?.UpdatedAt,
+        episodes: 0, chapters: status?.NumChaptersRead ?? 0, volumes: status?.NumVolumesRead ?? 0);
+
+    private bool SetListEntry(string? status, int score, bool repeating, DateTimeOffset? updatedAt,
+        int episodes, int chapters, int volumes)
+    {
+        var oldStatus = MyStatus;
+        MyStatus = status;
+        MyScore = score;
+        IsRepeating = repeating;
+        UpdatedAt = updatedAt;
+        MyEpisodes = episodes;
+        MyChapters = chapters;
+        MyVolumes = volumes;
+        RaiseAll();
+        return oldStatus != MyStatus;
+    }
+
+    private void RaiseAll() => Raise(
+        nameof(Title), nameof(EnglishTitle), nameof(ImageUri), nameof(MediaType), nameof(MediaTypeText),
+        nameof(Mean), nameof(AiringStatus), nameof(NumEpisodes), nameof(NumChapters), nameof(NumVolumes),
+        nameof(MyStatus), nameof(MyScore), nameof(MyEpisodes), nameof(MyChapters), nameof(MyVolumes),
+        nameof(IsRepeating), nameof(UpdatedAt), nameof(IsOnList), nameof(TotalUnits), nameof(MyUnits),
+        nameof(TotalUnitsText), nameof(ProgressText), nameof(BadgeLine1), nameof(BadgeLine2),
+        nameof(BadgeLine3), nameof(HasBadge));
+}

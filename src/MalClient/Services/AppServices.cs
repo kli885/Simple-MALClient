@@ -14,7 +14,7 @@ public static class AppServices
 
     public static AuthService? Auth { get; private set; }
     public static MalApiClient? Api { get; private set; }
-    public static AnimeStore Store { get; } = new();
+    public static MediaStore Store { get; } = new();
     public static string? UserName { get; set; }
 
     public static bool IsConfigured => Auth is not null;

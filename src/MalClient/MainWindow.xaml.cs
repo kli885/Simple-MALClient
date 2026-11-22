@@ -1,3 +1,4 @@
+using MalClient.Core;
 using MalClient.Core.Auth;
 using MalClient.Pages;
 using MalClient.Services;
@@ -134,7 +135,7 @@ public sealed partial class MainWindow : Window
         switch (tag)
         {
             case "list":
-                ContentFrame.Navigate(typeof(AnimeListPage));
+                ContentFrame.Navigate(typeof(MyListPage), MediaKind.Anime);
                 break;
             case "search":
                 ContentFrame.Navigate(typeof(BrowsePage), new BrowseRequest(BrowseKind.Search));
@@ -145,19 +146,21 @@ public sealed partial class MainWindow : Window
             case "suggestions":
                 ContentFrame.Navigate(typeof(BrowsePage), new BrowseRequest(BrowseKind.Suggestions));
                 break;
+            case "top":
+                ContentFrame.Navigate(typeof(BrowsePage), new BrowseRequest(BrowseKind.Ranking));
+                break;
             case "calendar":
                 ContentFrame.Navigate(typeof(CalendarPage));
                 break;
-            default:
-                if (tag.StartsWith("top:"))
-                    ContentFrame.Navigate(typeof(BrowsePage), new BrowseRequest(BrowseKind.Ranking, tag[4..]));
+            case "manga":
+                ContentFrame.Navigate(typeof(MyListPage), MediaKind.Manga);
                 break;
         }
     }
 
     // ---- Details panel ----
 
-    public void ShowDetails(AnimeItem item)
+    public void ShowDetails(MediaItem item)
     {
         Details.Visibility = Visibility.Visible;
         Details.Show(item);

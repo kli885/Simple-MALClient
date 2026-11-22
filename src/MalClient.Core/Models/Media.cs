@@ -3,7 +3,8 @@ namespace MalClient.Core.Models;
 // Shapes returned by the MyAnimeList API v2 (https://myanimelist.net/apiconfig/references/api/v2).
 // JSON names are snake_case; see MalJson.Options. Nullable numbers distinguish "not requested" from 0.
 
-public sealed class Anime
+/// <summary>Fields anime and manga have in common.</summary>
+public abstract class MediaBase
 {
     public int Id { get; set; }
     public string Title { get; set; } = "";
@@ -18,8 +19,16 @@ public sealed class Anime
     public int? NumListUsers { get; set; }
     public int? NumScoringUsers { get; set; }
     public string? MediaType { get; set; }
+    /// <summary>Airing status for anime, publishing status for manga.</summary>
     public string? Status { get; set; }
     public List<NamedItem>? Genres { get; set; }
+    public string? Background { get; set; }
+    public List<RelatedAnime>? RelatedAnime { get; set; }
+    public List<RelatedManga>? RelatedManga { get; set; }
+}
+
+public sealed class Anime : MediaBase
+{
     public AnimeListStatus? MyListStatus { get; set; }
     public int? NumEpisodes { get; set; }
     public AnimeSeason? StartSeason { get; set; }
@@ -28,9 +37,17 @@ public sealed class Anime
     public int? AverageEpisodeDuration { get; set; }
     public string? Rating { get; set; }
     public List<NamedItem>? Studios { get; set; }
-    public string? Background { get; set; }
-    public List<RelatedAnime>? RelatedAnime { get; set; }
     public List<AnimeRecommendation>? Recommendations { get; set; }
+}
+
+public sealed class Manga : MediaBase
+{
+    public MangaListStatus? MyListStatus { get; set; }
+    public int? NumVolumes { get; set; }
+    public int? NumChapters { get; set; }
+    public List<MangaAuthor>? Authors { get; set; }
+    public List<MangaSerialization>? Serialization { get; set; }
+    public List<MangaRecommendation>? Recommendations { get; set; }
 }
 
 public sealed class Picture
@@ -73,10 +90,44 @@ public sealed class RelatedAnime
     public string? RelationTypeFormatted { get; set; }
 }
 
+public sealed class RelatedManga
+{
+    public Manga Node { get; set; } = new();
+    public string? RelationType { get; set; }
+    public string? RelationTypeFormatted { get; set; }
+}
+
 public sealed class AnimeRecommendation
 {
     public Anime Node { get; set; } = new();
     public int NumRecommendations { get; set; }
+}
+
+public sealed class MangaRecommendation
+{
+    public Manga Node { get; set; } = new();
+    public int NumRecommendations { get; set; }
+}
+
+public sealed class MangaAuthor
+{
+    public PersonName Node { get; set; } = new();
+    /// <summary>e.g. "Story", "Art", "Story &amp; Art".</summary>
+    public string? Role { get; set; }
+}
+
+public sealed class PersonName
+{
+    public int Id { get; set; }
+    public string? FirstName { get; set; }
+    public string? LastName { get; set; }
+
+    public string FullName => string.Join(" ", new[] { FirstName, LastName }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
+
+public sealed class MangaSerialization
+{
+    public NamedItem Node { get; set; } = new();
 }
 
 /// <summary>The signed-in user's entry for an anime.</summary>
@@ -96,7 +147,25 @@ public sealed class AnimeListStatus
     public DateTimeOffset? UpdatedAt { get; set; }
 }
 
-/// <summary>Fields to change on the user's list. Null fields are left unchanged.</summary>
+/// <summary>The signed-in user's entry for a manga.</summary>
+public sealed class MangaListStatus
+{
+    public string? Status { get; set; }
+    public int Score { get; set; }
+    public int NumVolumesRead { get; set; }
+    public int NumChaptersRead { get; set; }
+    public bool IsRereading { get; set; }
+    public string? StartDate { get; set; }
+    public string? FinishDate { get; set; }
+    public int Priority { get; set; }
+    public int NumTimesReread { get; set; }
+    public int RereadValue { get; set; }
+    public List<string>? Tags { get; set; }
+    public string? Comments { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+}
+
+/// <summary>Fields to change on the user's anime list. Null fields are left unchanged.</summary>
 public sealed class AnimeListUpdate
 {
     public string? Status { get; set; }
@@ -114,6 +183,25 @@ public sealed class AnimeListUpdate
     }
 }
 
+/// <summary>Fields to change on the user's manga list. Null fields are left unchanged.</summary>
+public sealed class MangaListUpdate
+{
+    public string? Status { get; set; }
+    public int? Score { get; set; }
+    public int? NumVolumesRead { get; set; }
+    public int? NumChaptersRead { get; set; }
+    public bool? IsRereading { get; set; }
+
+    internal IEnumerable<KeyValuePair<string, string>> ToForm()
+    {
+        if (Status is not null) yield return new("status", Status);
+        if (Score is not null) yield return new("score", Score.Value.ToString());
+        if (NumVolumesRead is not null) yield return new("num_volumes_read", NumVolumesRead.Value.ToString());
+        if (NumChaptersRead is not null) yield return new("num_chapters_read", NumChaptersRead.Value.ToString());
+        if (IsRereading is not null) yield return new("is_rereading", IsRereading.Value ? "true" : "false");
+    }
+}
+
 /// <summary>One row of any anime listing (user list, search, ranking, seasonal, suggestions).</summary>
 public sealed class AnimeEntry
 {
@@ -122,6 +210,13 @@ public sealed class AnimeEntry
     public AnimeListStatus? ListStatus { get; set; }
     /// <summary>Only present on the ranking endpoint.</summary>
     public RankingInfo? Ranking { get; set; }
+}
+
+/// <summary>One row of the user's manga list.</summary>
+public sealed class MangaEntry
+{
+    public Manga Node { get; set; } = new();
+    public MangaListStatus? ListStatus { get; set; }
 }
 
 public sealed class RankingInfo

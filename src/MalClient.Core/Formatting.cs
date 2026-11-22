@@ -3,34 +3,50 @@ using MalClient.Core.Models;
 
 namespace MalClient.Core;
 
-/// <summary>The five list statuses MAL uses, plus display helpers.</summary>
+public enum MediaKind { Anime, Manga }
+
+/// <summary>The list statuses MAL uses, plus display helpers. Anime and manga differ only in two of them.</summary>
 public static class Statuses
 {
     public const string Watching = "watching";
+    public const string Reading = "reading";
     public const string Completed = "completed";
     public const string OnHold = "on_hold";
     public const string Dropped = "dropped";
     public const string PlanToWatch = "plan_to_watch";
+    public const string PlanToRead = "plan_to_read";
 
-    public static readonly string[] All = [Watching, Completed, OnHold, Dropped, PlanToWatch];
+    public static readonly string[] Anime = [Watching, Completed, OnHold, Dropped, PlanToWatch];
+    public static readonly string[] Manga = [Reading, Completed, OnHold, Dropped, PlanToRead];
+
+    public static string[] For(MediaKind kind) => kind == MediaKind.Anime ? Anime : Manga;
+
+    /// <summary>"watching" or "reading".</summary>
+    public static string InProgress(MediaKind kind) => kind == MediaKind.Anime ? Watching : Reading;
+
+    /// <summary>"plan_to_watch" or "plan_to_read".</summary>
+    public static string Planned(MediaKind kind) => kind == MediaKind.Anime ? PlanToWatch : PlanToRead;
 
     public static string Display(string? status) => status switch
     {
         Watching => "Watching",
+        Reading => "Reading",
         Completed => "Completed",
         OnHold => "On hold",
         Dropped => "Dropped",
         PlanToWatch => "Plan to watch",
+        PlanToRead => "Plan to read",
         _ => "",
     };
 
     public static string Letter(string? status) => status switch
     {
         Watching => "W",
+        Reading => "R",
         Completed => "C",
         OnHold => "H",
         Dropped => "D",
-        PlanToWatch => "P",
+        PlanToWatch or PlanToRead => "P",
         _ => "",
     };
 }
@@ -49,14 +65,29 @@ public static class Formatting
         "music" => "Music",
         "cm" => "CM",
         "pv" => "PV",
+        // Manga
+        "manga" => "Manga",
+        "novel" => "Novel",
+        "light_novel" => "Light Novel",
+        "one_shot" => "One-shot",
+        "doujinshi" => "Doujinshi",
+        "manhwa" => "Manhwa",
+        "manhua" => "Manhua",
+        "oel" => "OEL",
         _ => Humanize(type),
     };
 
+    /// <summary>Airing status (anime) or publishing status (manga).</summary>
     public static string AiringStatus(string? status) => status switch
     {
         "finished_airing" => "Finished airing",
         "currently_airing" => "Currently airing",
         "not_yet_aired" => "Not yet aired",
+        "finished" => "Finished",
+        "currently_publishing" => "Publishing",
+        "not_yet_published" => "Not yet published",
+        "on_hiatus" => "On hiatus",
+        "discontinued" => "Discontinued",
         _ => Humanize(status),
     };
 

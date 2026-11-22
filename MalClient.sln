@@ -5,9 +5,9 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{66CD9DB1-BE5D-4AFD-AD2C-1569D07BB9B3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MalClient.Core", "src\MalClient.Core\MalClient.Core.csproj", "{1CFA154F-754E-475A-A626-1A907FD27130}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MalClient", "src\MalClient\MalClient.csproj", "{6112894B-3BE9-43B9-8467-81D12AED3049}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MalClient.Core", "src\MalClient.Core\MalClient.Core.csproj", "{1CFA154F-754E-475A-A626-1A907FD27130}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
