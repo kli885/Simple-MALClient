@@ -281,6 +281,8 @@ public sealed partial class DetailsPanel : UserControl
             TotalUnitsText.Text = $"of {item.TotalUnitsText}";
 
             VolumesPanel.Visibility = Ui.VisibleIf(!item.IsAnime);
+            // A Grid adds RowSpacing even above an empty row, so only space the rows when Volumes is shown.
+            ProgressGrid.RowSpacing = item.IsAnime ? 0 : 12;
             VolumesBox.Maximum = item.NumVolumes > 0 ? item.NumVolumes : double.MaxValue;
             VolumesBox.Value = item.MyVolumes;
             TotalVolumesText.Text = $"of {(item.NumVolumes > 0 ? item.NumVolumes : "?")}";
@@ -294,6 +296,7 @@ public sealed partial class DetailsPanel : UserControl
             SetDate(StartDatePicker, _extras.StartDate);
             SetDate(FinishDatePicker, _extras.FinishDate);
             _startDateEdited = _finishDateEdited = false;
+            UpdateClearLinks();
             TagsBox.Text = string.Join(", ", _extras.Tags);
             PriorityBox.SelectedIndex = Math.Clamp(_extras.Priority, 0, 2);
             TimesRepeatedBox.Header = item.IsAnime ? "Times rewatched" : "Times reread";
@@ -314,6 +317,8 @@ public sealed partial class DetailsPanel : UserControl
         }
     }
 
+    private const string NoDateText = "Not set";
+
     /// <summary>MAL dates are "yyyy-MM-dd", but can be partial ("2020-05" or "2020") if entered that way on the website.</summary>
     private static void SetDate(CalendarDatePicker picker, string? value)
     {
@@ -321,14 +326,39 @@ public sealed partial class DetailsPanel : UserControl
                 System.Globalization.DateTimeStyles.None, out var date))
         {
             picker.Date = date;
-            picker.PlaceholderText = "Not set";
+            picker.PlaceholderText = NoDateText;
         }
         else
         {
             picker.Date = null;
             // Show a partial date as-is; it's only overwritten if you pick a new one.
-            picker.PlaceholderText = string.IsNullOrEmpty(value) ? "Not set" : value;
+            picker.PlaceholderText = string.IsNullOrEmpty(value) ? NoDateText : value;
         }
+    }
+
+    /// <summary>A picker "has a date" if one is picked, or if it's showing a partial date from the website.</summary>
+    private static bool HasDate(CalendarDatePicker picker) =>
+        picker.Date is not null || picker.PlaceholderText != NoDateText;
+
+    /// <summary>
+    /// Only show "Clear" under a date when there's something to clear. The link is made invisible rather than
+    /// collapsed, so its space stays reserved and nothing below jumps when it appears or disappears
+    /// (like CSS visibility: hidden vs display: none).
+    /// </summary>
+    private void UpdateClearLinks()
+    {
+        ShowClearLink(StartClearLink, HasDate(StartDatePicker));
+        ShowClearLink(FinishClearLink, HasDate(FinishDatePicker));
+    }
+
+    private static void ShowClearLink(HyperlinkButton link, bool show)
+    {
+        link.Opacity = show ? 1 : 0;
+        link.IsHitTestVisible = show; // can't be clicked while hidden
+        link.IsTabStop = show;        // or reached with Tab
+        // Once it stops receiving mouse events it never hears "pointer left", so it would keep its hover
+        // look (still there when it reappears). Put it back to its normal look ourselves.
+        VisualStateManager.GoToState(link, "Normal", useTransitions: false);
     }
 
     private static string FormatDate(DateTimeOffset? date) =>
@@ -417,8 +447,8 @@ public sealed partial class DetailsPanel : UserControl
     /// </summary>
     private void UpdateDatesLayout(double width)
     {
-        // One date needs: picker + "Today" + clear button, plus the 4px gaps between them.
-        var oneDate = MinDatePickerWidth + StartTodayButton.ActualWidth + StartClearButton.ActualWidth + 8;
+        // One date needs: picker + "Today" button, plus the 4px gap between them. ("Clear" sits underneath.)
+        var oneDate = MinDatePickerWidth + StartTodayButton.ActualWidth + 4;
         var sideBySide = width >= oneDate * 2 + DatesGrid.ColumnSpacing;
 
         Grid.SetColumnSpan(StartDateGroup, sideBySide ? 1 : 2);
@@ -433,6 +463,7 @@ public sealed partial class DetailsPanel : UserControl
 
     private void DatePicker_DateChanged(CalendarDatePicker sender, CalendarDatePickerDateChangedEventArgs args)
     {
+        UpdateClearLinks();
         if (_populating) return;
         if (sender == StartDatePicker) _startDateEdited = true;
         else _finishDateEdited = true;
@@ -451,8 +482,9 @@ public sealed partial class DetailsPanel : UserControl
     {
         // Setting Date to null doesn't fire DateChanged when it's already empty (e.g. a partial date), so mark it here.
         picker.Date = null;
-        picker.PlaceholderText = "Not set";
+        picker.PlaceholderText = NoDateText;
         edited = true;
+        UpdateClearLinks();
         MarkDirty();
     }
 

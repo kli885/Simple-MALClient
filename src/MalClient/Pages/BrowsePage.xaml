@@ -74,6 +74,7 @@
             Padding="12,8,12,8"
             IsItemClickEnabled="True"
             ItemClick="AnimeGrid_ItemClick"
+            ItemContainerStyle="{StaticResource MediaCardItemStyle}"
             ItemTemplate="{StaticResource CardTemplate}"
             SelectionMode="None" >
             <GridView.ItemsPanel>

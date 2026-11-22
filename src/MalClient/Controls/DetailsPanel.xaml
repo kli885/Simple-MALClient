@@ -109,7 +109,8 @@
                             Header="Status"
                             PlaceholderText="Not on your list"
                             SelectionChanged="StatusBox_SelectionChanged" />
-                        <Grid ColumnSpacing="12" RowSpacing="12">
+                        <!-- RowSpacing is set in code: only needed when the Volumes row is shown (manga) -->
+                        <Grid x:Name="ProgressGrid" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -178,7 +179,6 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <CalendarDatePicker
                                         x:Name="StartDatePicker"
@@ -187,10 +187,16 @@
                                         DateChanged="DatePicker_DateChanged"
                                         PlaceholderText="Not set" />
                                     <Button x:Name="StartTodayButton" Grid.Column="1" Click="StartToday_Click" Content="Today" />
-                                    <Button x:Name="StartClearButton" Grid.Column="2" Click="StartClear_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Unknown date (clear)">
-                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
-                                    </Button>
                                 </Grid>
+                                <!-- Like the website's "Unknown Date" link -->
+                                <HyperlinkButton
+                                    x:Name="StartClearLink"
+                                    Margin="0,-4,0,0"
+                                    Padding="2,0"
+                                    Click="StartClear_Click"
+                                    Content="Clear"
+                                    FontSize="11"
+                                    ToolTipService.ToolTip="Unknown date" />
                             </StackPanel>
 
                             <StackPanel x:Name="FinishDateGroup" Grid.Column="1" Spacing="4">
@@ -198,7 +204,6 @@
                                 <Grid ColumnSpacing="4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <CalendarDatePicker
@@ -208,10 +213,16 @@
                                         DateChanged="DatePicker_DateChanged"
                                         PlaceholderText="Not set" />
                                     <Button Grid.Column="1" Click="FinishToday_Click" Content="Today" />
-                                    <Button Grid.Column="2" Click="FinishClear_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Unknown date (clear)">
-                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
-                                    </Button>
                                 </Grid>
+                                <!-- Like the website's "Unknown Date" link -->
+                                <HyperlinkButton
+                                    x:Name="FinishClearLink"
+                                    Margin="0,-4,0,0"
+                                    Padding="2,0"
+                                    Click="FinishClear_Click"
+                                    Content="Clear"
+                                    FontSize="11"
+                                    ToolTipService.ToolTip="Unknown date" />
                             </StackPanel>
                         </Grid>
 
