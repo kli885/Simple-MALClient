@@ -312,14 +312,14 @@
                     <TextBlock x:Name="BackgroundText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <StackPanel x:Name="RelatedSection" Spacing="2">
-                    <TextBlock Margin="0,0,0,4" FontWeight="SemiBold" Text="Related" />
-                    <StackPanel x:Name="RelatedPanel" />
+                <StackPanel x:Name="RelatedSection" Spacing="6">
+                    <TextBlock FontWeight="SemiBold" Text="Related" />
+                    <controls:MediaStrip x:Name="RelatedStrip" ItemInvoked="Strip_ItemInvoked" />
                 </StackPanel>
 
-                <StackPanel x:Name="RecommendationsSection" Spacing="2">
-                    <TextBlock Margin="0,0,0,4" FontWeight="SemiBold" Text="Recommended by users" />
-                    <StackPanel x:Name="RecommendationsPanel" />
+                <StackPanel x:Name="RecommendationsSection" Spacing="6">
+                    <TextBlock FontWeight="SemiBold" Text="Recommended by users" />
+                    <controls:MediaStrip x:Name="RecommendationsStrip" ItemInvoked="Strip_ItemInvoked" />
                 </StackPanel>
 
                 <HyperlinkButton x:Name="MalLink" Content="View on MyAnimeList" />

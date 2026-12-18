@@ -194,34 +194,20 @@ public sealed partial class DetailsPanel : UserControl
         InfoPanel.Children.Add(row);
     }
 
-    /// <summary>Related anime and manga together, grouped by relation ("Sequel", "Adaptation", …).</summary>
+    /// <summary>Related anime and manga together, kept in relation order ("Sequel"s next to each other, …).</summary>
     private void PopulateRelated(MediaBase m)
     {
-        var links = (m.RelatedAnime ?? [])
-            .Select(r => (Group: Relation(r.RelationTypeFormatted, r.RelationType), r.Node.Title, Kind: MediaKind.Anime,
-                Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node))))
+        var related = (m.RelatedAnime ?? [])
+            .Select(r => (Relation: Relation(r.RelationTypeFormatted, r.RelationType), Item: AppServices.Store.GetOrCreate(r.Node)))
             .Concat((m.RelatedManga ?? [])
-                .Select(r => (Group: Relation(r.RelationTypeFormatted, r.RelationType), r.Node.Title, Kind: MediaKind.Manga,
-                    Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node)))));
+                .Select(r => (Relation: Relation(r.RelationTypeFormatted, r.RelationType), Item: AppServices.Store.GetOrCreate(r.Node))));
 
-        RelatedPanel.Children.Clear();
-        foreach (var group in links.GroupBy(l => l.Group))
-        {
-            RelatedPanel.Children.Add(new TextBlock
-            {
-                Text = group.Key,
-                FontSize = 12,
-                Margin = new Thickness(0, 6, 0, 0),
-                Foreground = SecondaryText,
-            });
-            foreach (var link in group)
-            {
-                // Say "(Manga)" / "(Anime)" when the link leads to the other kind.
-                var suffix = link.Kind == _item!.Kind ? null : link.Kind.ToString();
-                RelatedPanel.Children.Add(Link(link.Title, suffix, link.Open));
-            }
-        }
-        RelatedSection.Visibility = Ui.VisibleIf(RelatedPanel.Children.Count > 0);
+        RelatedStrip.SetItems(related
+            .GroupBy(r => r.Relation)
+            .SelectMany(group => group)
+            // Say "· Manga" / "· Anime" when the card leads to the other kind.
+            .Select(r => new StripEntry(r.Item, r.Item.Kind == _item!.Kind ? r.Relation : $"{r.Relation} · {r.Item.Kind}")));
+        RelatedSection.Visibility = Ui.VisibleIf(RelatedStrip.Count > 0);
     }
 
     private static string Relation(string? formatted, string? raw) => formatted ?? Formatting.Humanize(raw);
@@ -230,29 +216,17 @@ public sealed partial class DetailsPanel : UserControl
     {
         var recs = m switch
         {
-            Anime a => (a.Recommendations ?? []).Select(r => (r.Node.Title, r.NumRecommendations,
-                Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node)))),
-            Manga g => (g.Recommendations ?? []).Select(r => (r.Node.Title, r.NumRecommendations,
-                Open: (Func<MediaItem>)(() => AppServices.Store.GetOrCreate(r.Node)))),
+            Anime a => (a.Recommendations ?? []).Select(r => (Item: AppServices.Store.GetOrCreate(r.Node), r.NumRecommendations)),
+            Manga g => (g.Recommendations ?? []).Select(r => (Item: AppServices.Store.GetOrCreate(r.Node), r.NumRecommendations)),
             _ => [],
         };
 
-        RecommendationsPanel.Children.Clear();
-        foreach (var rec in recs.Take(10))
-            RecommendationsPanel.Children.Add(Link(rec.Title, $"{rec.NumRecommendations} users", rec.Open));
-        RecommendationsSection.Visibility = Ui.VisibleIf(RecommendationsPanel.Children.Count > 0);
+        RecommendationsStrip.SetItems(recs.Select(r =>
+            new StripEntry(r.Item, r.NumRecommendations == 1 ? "1 user" : $"{r.NumRecommendations} users")));
+        RecommendationsSection.Visibility = Ui.VisibleIf(RecommendationsStrip.Count > 0);
     }
 
-    private HyperlinkButton Link(string title, string? suffix, Func<MediaItem> open)
-    {
-        var link = new HyperlinkButton
-        {
-            Content = suffix is null ? title : $"{title}  ({suffix})",
-            Padding = new Thickness(4, 2, 4, 2),
-        };
-        link.Click += (_, _) => Show(open());
-        return link;
-    }
+    private void Strip_ItemInvoked(object? sender, MediaItem item) => Show(item);
 
     private static Brush SecondaryText => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 
