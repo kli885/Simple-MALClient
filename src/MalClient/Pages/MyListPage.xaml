@@ -61,6 +61,7 @@
             x:Name="MediaGrid"
             Grid.Row="2"
             Padding="12,8,12,8"
+            controls:ReflowAnimation.IsEnabled="True"
             IsItemClickEnabled="True"
             ItemClick="MediaGrid_ItemClick"
             ItemContainerStyle="{StaticResource MediaCardItemStyle}"
