@@ -25,12 +25,41 @@
             </Grid>
         </Border>
 
+        <Border
+            Padding="16"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Show adult (18+) content" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Include anime rated Rx (hentai) in search, seasonal, top anime and the calendar. Your own list always shows everything on it."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleSwitch
+                    x:Name="AdultSwitch"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Show adult (18+) content"
+                    OffContent="Off"
+                    OnContent="On"
+                    Toggled="AdultSwitch_Toggled" />
+            </Grid>
+        </Border>
+
         <StackPanel Spacing="4">
             <TextBlock FontWeight="SemiBold" Text="About" />
             <TextBlock x:Name="VersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="An unofficial MyAnimeList client. Not affiliated with MyAnimeList. Data comes from the official MyAnimeList API."
+                Text="An unofficial MyAnimeList client. Not affiliated with MyAnimeList. Data comes from the official MyAnimeList API; the calendar's airing schedule comes from AniList."
                 TextWrapping="Wrap" />
         </StackPanel>
     </StackPanel>

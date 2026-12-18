@@ -18,6 +18,8 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
     public Uri? ImageUri { get; private set; }
     public string? MediaType { get; private set; }
     public double Mean { get; private set; }
+    /// <summary>How many MAL users have it on their list: MAL's measure of popularity.</summary>
+    public int Members { get; private set; }
     /// <summary>Airing status (anime) or publishing status (manga), e.g. "currently_airing".</summary>
     public string? AiringStatus { get; private set; }
 
@@ -25,6 +27,11 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
     public int NumEpisodes { get; private set; }
     public Broadcast? Broadcast { get; private set; }
     public AnimeSeason? StartSeason { get; private set; }
+    /// <summary>First air date, "yyyy-MM-dd" (Japan date), or just "yyyy" / "yyyy-MM" when MAL doesn't know the day.</summary>
+    public string? StartDate { get; private set; }
+    /// <summary>MAL's age rating: g, pg, pg_13, r, r+, rx (rx = adult/hentai).</summary>
+    public string? Rating { get; private set; }
+    public bool IsAdult => Rating == "rx";
 
     // Manga only
     public int NumChapters { get; private set; }
@@ -65,6 +72,8 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
         if (anime.NumEpisodes is not null) NumEpisodes = anime.NumEpisodes.Value;
         if (anime.Broadcast is not null) Broadcast = anime.Broadcast;
         if (anime.StartSeason is not null) StartSeason = anime.StartSeason;
+        if (anime.StartDate is not null) StartDate = anime.StartDate;
+        if (anime.Rating is not null) Rating = anime.Rating;
         RaiseAll();
     }
 
@@ -84,6 +93,7 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
         if (picture is not null) ImageUri = new Uri(picture);
         if (media.MediaType is not null) MediaType = media.MediaType;
         if (media.Mean is not null) Mean = media.Mean.Value;
+        if (media.NumListUsers is not null) Members = media.NumListUsers.Value;
         if (media.Status is not null) AiringStatus = media.Status;
     }
 
@@ -114,7 +124,7 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
 
     private void RaiseAll() => Raise(
         nameof(Title), nameof(EnglishTitle), nameof(ImageUri), nameof(MediaType), nameof(MediaTypeText),
-        nameof(Mean), nameof(AiringStatus), nameof(NumEpisodes), nameof(NumChapters), nameof(NumVolumes),
+        nameof(Mean), nameof(Members), nameof(AiringStatus), nameof(NumEpisodes), nameof(StartDate), nameof(Rating), nameof(IsAdult), nameof(NumChapters), nameof(NumVolumes),
         nameof(MyStatus), nameof(MyScore), nameof(MyEpisodes), nameof(MyChapters), nameof(MyVolumes),
         nameof(IsRepeating), nameof(UpdatedAt), nameof(IsOnList), nameof(TotalUnits), nameof(MyUnits),
         nameof(TotalUnitsText), nameof(ProgressText), nameof(BadgeLine1), nameof(BadgeLine2),

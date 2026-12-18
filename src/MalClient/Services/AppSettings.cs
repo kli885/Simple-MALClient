@@ -14,6 +14,41 @@ public sealed class AppSettings
     /// <summary>Whether the details panel's "More options" section is open.</summary>
     public bool DetailsMoreOptionsExpanded { get; set; }
 
+    /// <summary>Settings page: allow adult (Rx-rated, 18+) anime in search, seasonal, top and the calendar.</summary>
+    public bool ShowAdultContent { get; set; }
+
+    // ---- Calendar (the Filters panel) ----
+
+    /// <summary>popularity, time or title</summary>
+    public string CalendarSort { get; set; } = "popularity";
+
+    /// <summary>monday, sunday or today</summary>
+    public string CalendarWeekStart { get; set; } = "monday";
+
+    /// <summary>null = whatever Windows uses</summary>
+    public bool? Calendar24Hour { get; set; }
+
+    /// <summary>false: only show matching anime. true: hide matching anime.</summary>
+    public bool CalendarExclude { get; set; }
+
+    /// <summary>MAL list statuses, plus "none" for "not on my list". Empty = no status filter.</summary>
+    public List<string> CalendarStatuses { get; set; } = [];
+
+    /// <summary>MAL media types (tv, ona, ova, special, movie). Empty = no type filter.</summary>
+    public List<string> CalendarMediaTypes { get; set; } = ["tv", "ona"];
+
+    /// <summary>Streaming service names as AniList writes them (Crunchyroll, Netflix…). Empty = no filter.</summary>
+    public List<string> CalendarStreams { get; set; } = [];
+
+    /// <summary>Hide donghua (AniList's country of origin is China).</summary>
+    public bool CalendarHideChinese { get; set; }
+
+    /// <summary>Calendar: show 18+ anime. Only offered (and only takes effect) when ShowAdultContent is on.</summary>
+    public bool CalendarShowAdult { get; set; }
+
+    /// <summary>Anime on your list skip the filters.</summary>
+    public bool CalendarAlwaysShowMyList { get; set; } = true;
+
     private static AppSettings Load()
     {
         try

@@ -18,7 +18,7 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
 
     // Fields needed to draw a card / calendar entry.
     private const string NodeFields =
-        "id,title,main_picture,alternative_titles,media_type,num_episodes,mean,status,start_season,broadcast";
+        "id,title,main_picture,alternative_titles,media_type,num_episodes,mean,status,start_season,start_date,broadcast,num_list_users,rating";
 
     private const string ListFields = "list_status," + NodeFields;
     private const string BrowseFields = NodeFields + ",my_list_status";
@@ -41,6 +41,20 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
         "my_list_status{start_date,finish_date,priority,num_times_reread,reread_value,tags,comments}," +
         "authors{first_name,last_name},serialization{name},background,related_anime,related_manga,recommendations";
 
+    /// <summary>
+    /// Whether browse results (search, seasonal, top, suggestions) may include adult (Rx-rated) anime.
+    /// The user's own list is never filtered.
+    /// </summary>
+    public bool IncludeAdult { get; set; }
+
+    // MAL's nsfw=true asks for adult titles. Without it, most endpoints leave out anime MAL marks "not safe",
+    // but some Rx (hentai) titles are only marked "may not be safe" and still come back (the airing ranking
+    // returned 64 of them), so those are also removed by their rating.
+    private string NsfwParam => IncludeAdult ? "&nsfw=true" : "";
+
+    private List<AnimeEntry> Browse(List<AnimeEntry> entries) =>
+        IncludeAdult ? entries : entries.Where(e => e.Node.Rating != "rx").ToList();
+
     /// <summary>The signed-in user's whole anime list, all statuses.</summary>
     public async Task<List<AnimeEntry>> GetMyAnimeListAsync(CancellationToken ct)
     {
@@ -55,27 +69,56 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
         return results;
     }
 
+    /// <summary>Just the fields a card needs (title, poster, rating, your list entry…), for one anime.</summary>
+    public Task<Anime> GetAnimeAsync(int animeId, CancellationToken ct) =>
+        GetAsync<Anime>($"{BaseUrl}anime/{animeId}?fields={BrowseFields}", ct);
+
+    /// <summary>The MAL entry that follows this one (relation "sequel"), if any.</summary>
+    public async Task<int?> GetSequelIdAsync(int animeId, CancellationToken ct)
+    {
+        var anime = await GetAsync<Anime>($"{BaseUrl}anime/{animeId}?fields=related_anime", ct);
+        return anime.RelatedAnime?.FirstOrDefault(r => r.RelationType == "sequel")?.Node.Id;
+    }
+
     public Task<Anime> GetAnimeDetailsAsync(int animeId, CancellationToken ct) =>
         GetAsync<Anime>($"{BaseUrl}anime/{animeId}?fields={DetailFields}", ct);
 
     public async Task<List<AnimeEntry>> SearchAnimeAsync(string query, CancellationToken ct) =>
-        (await GetAsync<PagedResponse<AnimeEntry>>(
-            $"{BaseUrl}anime?q={Uri.EscapeDataString(query)}&limit=100&fields={BrowseFields}", ct)).Data;
+        Browse((await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime?q={Uri.EscapeDataString(query)}&limit=100&fields={BrowseFields}{NsfwParam}", ct)).Data);
 
     /// <param name="rankingType">all, airing, upcoming, tv, ova, movie, special, bypopularity, favorite</param>
     public async Task<List<AnimeEntry>> GetRankingAsync(string rankingType, CancellationToken ct) =>
-        (await GetAsync<PagedResponse<AnimeEntry>>(
-            $"{BaseUrl}anime/ranking?ranking_type={rankingType}&limit=500&fields={BrowseFields}", ct)).Data;
+        Browse((await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime/ranking?ranking_type={rankingType}&limit=500&fields={BrowseFields}{NsfwParam}", ct)).Data);
 
     /// <param name="season">winter, spring, summer, fall</param>
     public async Task<List<AnimeEntry>> GetSeasonalAnimeAsync(int year, string season, CancellationToken ct) =>
-        (await GetAsync<PagedResponse<AnimeEntry>>(
-            $"{BaseUrl}anime/season/{year}/{season}?sort=anime_num_list_users&limit=500&fields={BrowseFields}", ct)).Data;
+        Browse((await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime/season/{year}/{season}?sort=anime_num_list_users&limit=500&fields={BrowseFields}{NsfwParam}", ct)).Data);
+
+    /// <summary>
+    /// Every anime MAL lists as currently airing, from any start season (long runners like One Piece
+    /// included). The "airing" ranking is the only endpoint that covers them all: the seasonal one
+    /// only has shows that started that season. Unscored shows are included, at the end.
+    /// </summary>
+    public async Task<List<AnimeEntry>> GetAiringAnimeAsync(CancellationToken ct)
+    {
+        var results = new List<AnimeEntry>();
+        string? url = $"{BaseUrl}anime/ranking?ranking_type=airing&limit=500&fields={BrowseFields}{NsfwParam}";
+        while (url is not null)
+        {
+            var page = await GetAsync<PagedResponse<AnimeEntry>>(url, ct);
+            results.AddRange(page.Data);
+            url = page.Paging?.Next;
+        }
+        return Browse(results.Where(e => e.Node.Status == "currently_airing").ToList());
+    }
 
     /// <summary>MAL's personalised suggestions for the signed-in user.</summary>
     public async Task<List<AnimeEntry>> GetSuggestionsAsync(CancellationToken ct) =>
-        (await GetAsync<PagedResponse<AnimeEntry>>(
-            $"{BaseUrl}anime/suggestions?limit=100&fields={BrowseFields}", ct)).Data;
+        Browse((await GetAsync<PagedResponse<AnimeEntry>>(
+            $"{BaseUrl}anime/suggestions?limit=100&fields={BrowseFields}{NsfwParam}", ct)).Data);
 
     public Task<MalUser> GetMyUserAsync(CancellationToken ct) => GetAsync<MalUser>($"{BaseUrl}users/@me", ct);
 
