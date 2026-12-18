@@ -14,13 +14,47 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Grid Padding="16,10,8,10" ColumnSpacing="8">
+        <Grid Padding="8,10,8,10" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <!-- Back / forward through the titles opened in this panel (also mouse buttons 4 and 5) -->
+            <StackPanel
+                x:Name="HistoryButtons"
+                VerticalAlignment="Top"
+                Orientation="Horizontal"
+                Visibility="Collapsed">
+                <!-- A greyed-out arrow shows only the dimmed icon: no grey box behind it -->
+                <StackPanel.Resources>
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                </StackPanel.Resources>
+                <Button
+                    x:Name="BackButton"
+                    Click="Back_Click"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="Back (Alt+Left)">
+                    <FontIcon FontSize="14" Glyph="&#xE72B;" />
+                </Button>
+                <Button
+                    x:Name="ForwardButton"
+                    Click="Forward_Click"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    ToolTipService.ToolTip="Forward (Alt+Right)">
+                    <FontIcon FontSize="14" Glyph="&#xE72A;" />
+                </Button>
+            </StackPanel>
+            <!--
+                HorizontalAlignment="Left" (not the default Stretch) works around a WinUI rounding quirk: when a
+                line fits to within a pixel, the title is measured as one line taller than it's drawn, leaving a
+                blank line. Left-aligned, it's drawn at its measured width, so the two always agree.
+            -->
             <TextBlock
                 x:Name="TitleText"
+                Grid.Column="1"
+                HorizontalAlignment="Left"
                 VerticalAlignment="Center"
                 IsTextSelectionEnabled="True"
                 MaxLines="3"
@@ -28,7 +62,7 @@
                 TextTrimming="CharacterEllipsis"
                 TextWrapping="Wrap" />
             <Button
-                Grid.Column="1"
+                Grid.Column="2"
                 VerticalAlignment="Top"
                 Click="Close_Click"
                 Style="{StaticResource SubtleButtonStyle}"

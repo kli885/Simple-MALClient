@@ -52,7 +52,89 @@ public sealed partial class DetailsPanel : UserControl
         };
     }
 
-    public async void Show(MediaItem item)
+    // ---- History (back / forward), like a browser's ----
+
+    private const int MaxHistory = 100;
+
+    /// <summary>One title you opened, plus how far down you'd scrolled, so Back returns you to the same spot.</summary>
+    private sealed class HistoryEntry(MediaItem item)
+    {
+        public MediaItem Item { get; set; } = item;
+        public double ScrollOffset { get; set; }
+    }
+
+    private readonly List<HistoryEntry> _history = [];
+    private int _historyIndex = -1;
+
+    public bool CanGoBack => _historyIndex > 0;
+    public bool CanGoForward => _historyIndex < _history.Count - 1;
+
+    /// <summary>Opens a title as a new step in the history (dropping anything you'd gone "back" past).</summary>
+    public void Show(MediaItem item)
+    {
+        if (_historyIndex >= 0 && SameTitle(_history[_historyIndex].Item, item))
+        {
+            // Clicking the title that's already open: just refresh it, no duplicate history step.
+            Load(item, 0);
+            return;
+        }
+
+        RememberScroll();
+        _history.RemoveRange(_historyIndex + 1, _history.Count - _historyIndex - 1);
+        _history.Add(new HistoryEntry(item));
+        if (_history.Count > MaxHistory) _history.RemoveAt(0);
+        _historyIndex = _history.Count - 1;
+        UpdateHistoryButtons();
+        Load(item, 0);
+    }
+
+    public void GoBack() => MoveInHistory(-1);
+
+    public void GoForward() => MoveInHistory(+1);
+
+    private void MoveInHistory(int step)
+    {
+        var target = _historyIndex + step;
+        if (target < 0 || target >= _history.Count) return;
+        RememberScroll();
+        _historyIndex = target;
+        UpdateHistoryButtons();
+        var entry = _history[target];
+        Load(entry.Item, entry.ScrollOffset);
+    }
+
+    /// <summary>Forgets the history; called when the panel is closed.</summary>
+    public void Clear()
+    {
+        _loadCts?.Cancel();
+        _item = null;
+        _history.Clear();
+        _historyIndex = -1;
+        UpdateHistoryButtons();
+    }
+
+    private void RememberScroll()
+    {
+        if (_historyIndex >= 0 && ContentScroller.Visibility == Visibility.Visible)
+            _history[_historyIndex].ScrollOffset = ContentScroller.VerticalOffset;
+    }
+
+    private void UpdateHistoryButtons()
+    {
+        HistoryButtons.Visibility = Ui.VisibleIf(_history.Count > 1);
+        BackButton.IsEnabled = CanGoBack;
+        ForwardButton.IsEnabled = CanGoForward;
+    }
+
+    private static bool SameTitle(MediaItem a, MediaItem b) => a.Id == b.Id && a.Kind == b.Kind;
+
+    private void Back_Click(object sender, RoutedEventArgs e) => GoBack();
+
+    private void Forward_Click(object sender, RoutedEventArgs e) => GoForward();
+
+    // ---- Loading ----
+
+    private async void Load(MediaItem item, double scrollOffset)
     {
         _item = item;
         _loadCts?.Cancel();
@@ -87,11 +169,14 @@ public sealed partial class DetailsPanel : UserControl
             }
 
             _item = storeItem;
+            if (_historyIndex >= 0 && SameTitle(_history[_historyIndex].Item, storeItem))
+                _history[_historyIndex].Item = storeItem;
             if (statusChanged) AppServices.Store.NotifyListChanged();
 
             Populate(media);
             ContentScroller.Visibility = Visibility.Visible;
-            ContentScroller.ChangeView(null, 0, null, disableAnimation: true);
+            if (scrollOffset > 0) ContentScroller.UpdateLayout(); // measure the new content so the offset isn't clamped
+            ContentScroller.ChangeView(null, scrollOffset, null, disableAnimation: true);
         }
         catch (Exception e) when (!cts.IsCancellationRequested)
         {
@@ -604,15 +689,10 @@ public sealed partial class DetailsPanel : UserControl
 
     private void Retry_Click(object sender, RoutedEventArgs e)
     {
-        if (_item is not null) Show(_item);
+        if (_item is not null) Load(_item, 0);
     }
 
-    private void Close_Click(object sender, RoutedEventArgs e)
-    {
-        _loadCts?.Cancel();
-        _item = null;
-        CloseRequested?.Invoke(this, EventArgs.Empty);
-    }
+    private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     // ---- Resizing by dragging the left edge ----
 

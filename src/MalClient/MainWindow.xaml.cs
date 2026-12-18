@@ -5,6 +5,8 @@ using MalClient.Services;
 using MalClient.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
 
 namespace MalClient;
 
@@ -20,7 +22,43 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 950));
         Details.CloseRequested += (_, _) => CloseDetails();
+        SetUpHistoryShortcuts();
         _ = StartAsync();
+    }
+
+    /// <summary>Mouse buttons 4/5 and Alt+Left/Right go back and forward through the details panel's history.</summary>
+    private void SetUpHistoryShortcuts()
+    {
+        var root = (UIElement)Content;
+
+        // handledEventsToo: buttons, cards and scroll viewers swallow PointerPressed, but we still want 4/5 over them.
+        root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            var props = e.GetCurrentPoint(root).Properties;
+            if (props.IsXButton1Pressed) e.Handled = DetailsHistory(back: true);
+            else if (props.IsXButton2Pressed) e.Handled = DetailsHistory(back: false);
+        }), handledEventsToo: true);
+
+        AddAccelerator(root, VirtualKey.Left, VirtualKeyModifiers.Menu, back: true);
+        AddAccelerator(root, VirtualKey.Right, VirtualKeyModifiers.Menu, back: false);
+        AddAccelerator(root, VirtualKey.GoBack, VirtualKeyModifiers.None, back: true);       // keyboards with a Back key
+        AddAccelerator(root, VirtualKey.GoForward, VirtualKeyModifiers.None, back: false);
+    }
+
+    private void AddAccelerator(UIElement root, VirtualKey key, VirtualKeyModifiers modifiers, bool back)
+    {
+        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+        accelerator.Invoked += (_, e) => e.Handled = DetailsHistory(back);
+        root.KeyboardAccelerators.Add(accelerator);
+    }
+
+    /// <summary>Returns true if the panel actually moved.</summary>
+    private bool DetailsHistory(bool back)
+    {
+        if (Details.Visibility != Visibility.Visible) return false;
+        if (back ? !Details.CanGoBack : !Details.CanGoForward) return false;
+        if (back) Details.GoBack(); else Details.GoForward();
+        return true;
     }
 
     private async Task StartAsync()
@@ -166,7 +204,11 @@ public sealed partial class MainWindow : Window
         Details.Show(item);
     }
 
-    public void CloseDetails() => Details.Visibility = Visibility.Collapsed;
+    public void CloseDetails()
+    {
+        Details.Clear();
+        Details.Visibility = Visibility.Collapsed;
+    }
 
     // ---- Errors ----
 
