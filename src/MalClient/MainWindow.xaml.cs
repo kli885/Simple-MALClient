@@ -148,8 +148,10 @@ public sealed partial class MainWindow : Window
     {
         AppServices.Auth?.SignOut();
         AppServices.UserName = null;
+        AppServices.ListPosters.Stop(); // before the lists are cleared, or it would load them again
         AppServices.Store.Clear();
         _ = AppServices.Cache.ClearAsync();
+        _ = AppServices.Posters.ClearAsync();
         CloseDetails();
         ContentFrame.Content = null;
         ContentFrame.BackStack.Clear();
@@ -164,6 +166,7 @@ public sealed partial class MainWindow : Window
         AppServices.UserName = (await AppServices.Cache.ReadAsync<MalUser>("user"))?.Data.Name;
         Nav.SelectedItem = Nav.MenuItems[0];
         Navigate("list");
+        AppServices.ListPosters.Start();
         await RefreshUserNameAsync(); // alongside the list, which doesn't need to wait for it
     }
 
@@ -248,6 +251,10 @@ public sealed partial class MainWindow : Window
             OfflineBar.Title = ConnectionMonitor.HasNetwork ? "Can't reach MyAnimeList" : "You're offline";
             OfflineBar.Message = "Pages you've opened before show their saved copy, which may be out of date. " +
                                  "Changes to your list can't be saved for now.";
+        }
+        else
+        {
+            AppServices.ListPosters.Update(); // carry on with any it couldn't download
         }
         OfflineBar.IsOpen = offline;
         (ContentFrame.Content as IRefreshable)?.UpdateAge();

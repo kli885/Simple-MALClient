@@ -21,10 +21,15 @@ public static class AppServices
     /// <summary>Saved copies of downloads, in %LOCALAPPDATA%\MalClient\cache. Safe to delete at any time.</summary>
     public static DiskCache Cache { get; } = new(Path.Combine(DataFolder, "cache"));
 
-    /// <summary>For the calendar's airing schedule. Needs no account or key, so it exists even before sign-in.</summary>
-    public static AniListClient AniList { get; } = new(CreateAniListHttp());
+    /// <summary>Saved posters, in %LOCALAPPDATA%\MalClient\posters. Safe to delete at any time.</summary>
+    public static PosterCache Posters { get; } = new(Path.Combine(DataFolder, "posters"), CreateHttp());
 
-    private static HttpClient CreateAniListHttp()
+    public static ListPosterSaver ListPosters { get; } = new(Store);
+
+    /// <summary>For the calendar's airing schedule. Needs no account or key, so it exists even before sign-in.</summary>
+    public static AniListClient AniList { get; } = new(CreateHttp());
+
+    private static HttpClient CreateHttp()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MalClient/0.1");

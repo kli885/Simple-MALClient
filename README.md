@@ -38,8 +38,9 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
 
 Sign-in happens in your browser on MyAnimeList's own page; the app never sees your password. Tokens are stored
 encrypted for your Windows user in `%LOCALAPPDATA%\MalClient`. Copies of your lists and the pages you open are kept in
-its `cache` folder so they load faster; clear them in Settings, or by signing out. Unexpected errors are logged to
-`%LOCALAPPDATA%\MalClient\crash.log`.
+its `cache` folder, and posters in its `posters` folder, so they load faster and work offline. Posters that aren't on
+your lists are deleted once you haven't seen them for 14 days. Clear it all in Settings, or by signing out. Unexpected
+errors are logged to `%LOCALAPPDATA%\MalClient\crash.log`.
 
 ## Project layout
 

@@ -9,7 +9,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace MalClient.Pages;
@@ -550,17 +549,15 @@ public sealed partial class CalendarPage : Page, IRefreshable
         bar.Children.Add(timeText);
 
         var poster = new AspectRatioPanel();
-        poster.Children.Add(new Image
+        var image = new Image
         {
             Stretch = Stretch.UniformToFill,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Source = entry.ImageUri is null ? null : new BitmapImage(entry.ImageUri)
-            {
-                DecodePixelType = DecodePixelType.Logical,
-                DecodePixelWidth = 200,
-            },
-        });
+        };
+        PosterImage.SetDecodeWidth(image, 200);
+        PosterImage.SetUri(image, entry.ImageUri);
+        poster.Children.Add(image);
         // Title on a fade to black, so it stays readable on bright posters.
         var fade = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1) };
         fade.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0, 0, 0), Offset = 0 });

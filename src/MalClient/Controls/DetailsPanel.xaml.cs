@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace MalClient.Controls;
 
@@ -255,9 +254,7 @@ public sealed partial class DetailsPanel : UserControl
     {
         TitleText.Text = m.Title;
         var picture = m.MainPicture?.Large ?? m.MainPicture?.Medium;
-        var pictureUri = picture is null ? null : new Uri(picture);
-        if ((Poster.Source as BitmapImage)?.UriSource != pictureUri) // don't reload it when only refreshing
-            Poster.Source = pictureUri is null ? null : new BitmapImage(pictureUri);
+        PosterImage.SetUri(Poster, picture is null ? null : new Uri(picture));
 
         ScoreText.Text = m.Mean is > 0 ? m.Mean.Value.ToString("0.00") : "N/A";
         ScoredByText.Text = m.NumScoringUsers is > 0 ? $"{m.NumScoringUsers:N0} ratings" : "";

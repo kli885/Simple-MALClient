@@ -69,7 +69,7 @@
                     <TextBlock Text="Saved data" />
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="Copies of your lists and pages you've opened, kept on this PC so they show up faster. Clearing them doesn't change anything on MyAnimeList."
+                        Text="Copies of your lists, pages you've opened and posters, kept on this PC so they show up faster and work offline. Posters that aren't on your lists are deleted once you haven't seen them for 14 days. Clearing doesn't change anything on MyAnimeList; your lists' posters are saved again the next time you start the app."
                         TextWrapping="Wrap" />
                     <TextBlock x:Name="CacheSizeText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>

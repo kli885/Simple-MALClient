@@ -35,13 +35,14 @@ public sealed partial class SettingsPage : Page
 
     private async Task ShowCacheSizeAsync()
     {
-        var megabytes = await AppServices.Cache.GetSizeAsync() / 1_000_000.0;
+        var megabytes = (await AppServices.Cache.GetSizeAsync() + await AppServices.Posters.GetSizeAsync()) / 1_000_000.0;
         CacheSizeText.Text = megabytes < 0.1 ? "Using less than 0.1 MB." : $"Using {megabytes:0.0} MB.";
     }
 
     private async void ClearCache_Click(object sender, RoutedEventArgs e)
     {
-        var cleared = await AppServices.Cache.ClearAsync();
+        AppServices.ListPosters.Stop();
+        var cleared = await AppServices.Cache.ClearAsync() & await AppServices.Posters.ClearAsync();
         await ShowCacheSizeAsync();
         if (!cleared) CacheSizeText.Text += " Some files were in use; try again.";
     }

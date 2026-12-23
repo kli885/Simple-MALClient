@@ -40,11 +40,12 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <Image HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="UniformToFill">
-                                    <Image.Source>
-                                        <BitmapImage DecodePixelType="Logical" DecodePixelWidth="110" UriSource="{x:Bind Item.ImageUri, Mode=OneWay}" />
-                                    </Image.Source>
-                                </Image>
+                                <Image
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    controls:PosterImage.DecodeWidth="110"
+                                    controls:PosterImage.Uri="{x:Bind Item.ImageUri, Mode=OneWay}"
+                                    Stretch="UniformToFill" />
 
                                 <!-- Your list status letter, top right, when it's on your list -->
                                 <Border

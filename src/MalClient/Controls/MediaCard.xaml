@@ -11,11 +11,12 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Image Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <Image.Source>
-                <BitmapImage UriSource="{x:Bind Item.ImageUri, Mode=OneWay}" DecodePixelWidth="200" DecodePixelType="Logical" />
-            </Image.Source>
-        </Image>
+        <Image
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            controls:PosterImage.DecodeWidth="200"
+            controls:PosterImage.Uri="{x:Bind Item.ImageUri, Mode=OneWay}"
+            Stretch="UniformToFill" />
 
         <!-- Status letter / progress / score, top right -->
         <Border
