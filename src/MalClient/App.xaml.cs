@@ -10,6 +10,7 @@ public partial class App : Application
     public App()
     {
         AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write(e.ExceptionObject as Exception);
+        QuietWaitContext.Install();
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
