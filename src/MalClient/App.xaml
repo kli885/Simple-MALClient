@@ -12,7 +12,7 @@
             <SolidColorBrush x:Key="CardOverlayBrush" Color="#C0141414" />
             <SolidColorBrush x:Key="CardTitleBrush" Color="#FF2B2B2B" />
 
-            <!-- Borderless icon button (WinUI 1.6 has no built-in "subtle" button style). -->
+            <!-- Borderless icon button. Replaces WinUI's own style of the same name, to keep the look the app has had. -->
             <Style x:Key="SubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderBrush" Value="Transparent" />

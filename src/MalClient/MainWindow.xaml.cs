@@ -24,12 +24,16 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 950));
         Details.CloseRequested += (_, _) => CloseDetails();
         SetUpHistoryShortcuts();
-        AppServices.Connection.Changed += (_, _) => DispatcherQueue.TryEnqueue(UpdateOfflineBar);
-        AppServices.Connection.NetworkBack += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        Closed += (_, _) => QuietWaitContext.WindowClosed();
+
+        // These can come from any thread. Unlike DispatcherQueue, this does nothing once the window has closed.
+        var ui = SynchronizationContext.Current!;
+        AppServices.Connection.Changed += (_, _) => ui.Post(_ => UpdateOfflineBar(), null);
+        AppServices.Connection.NetworkBack += (_, _) => ui.Post(async _ =>
         {
             await Task.Delay(1500); // Windows says so slightly before requests start working
             if (!AppServices.Connection.IsReachable) await ReconnectAsync();
-        });
+        }, null);
         _ = StartAsync();
     }
 
