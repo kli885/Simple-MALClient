@@ -199,7 +199,10 @@ public sealed partial class MainWindow : Window
     private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.IsSettingsInvoked)
+        {
+            CloseDetails(); // it has nothing to do with the settings
             ContentFrame.Navigate(typeof(SettingsPage));
+        }
         else if (args.InvokedItemContainer?.Tag is string tag)
             Navigate(tag);
     }

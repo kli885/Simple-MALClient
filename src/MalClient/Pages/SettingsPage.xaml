@@ -3,7 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <StackPanel MaxWidth="700" Margin="24,14,24,24" HorizontalAlignment="Left" Spacing="16">
+    <StackPanel MaxWidth="700" Margin="24,14,24,24" HorizontalAlignment="Center" Spacing="16">
         <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Settings" />
 
         <Border
