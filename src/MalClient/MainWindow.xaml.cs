@@ -46,6 +46,14 @@ public sealed partial class MainWindow : Window
             else if (props.IsXButton2Pressed) e.Handled = DetailsHistory(back: false);
         }), handledEventsToo: true);
 
+        // A focused card's grid uses the arrow keys itself, even with Alt held, so the shortcuts below never
+        // see them. The "preview" event reaches the window before the grid.
+        root.PreviewKeyDown += (_, e) =>
+        {
+            if (e.KeyStatus.IsMenuKeyDown && e.Key is (VirtualKey.Left or VirtualKey.Right))
+                e.Handled = DetailsHistory(back: e.Key == VirtualKey.Left);
+        };
+
         // Otherwise WinUI shows "Alt+Left" as a tooltip for the whole window.
         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         AddAccelerator(root, VirtualKey.Left, VirtualKeyModifiers.Menu, back: true);
