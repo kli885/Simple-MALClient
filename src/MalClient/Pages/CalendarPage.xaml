@@ -8,6 +8,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid Margin="24,14,24,12" ColumnSpacing="16">
@@ -18,7 +19,11 @@
 
             <StackPanel Spacing="2">
                 <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Calendar" />
-                <TextBlock x:Name="SubtitleText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                <!-- One paragraph (Run is like an HTML span), so the date wraps with the rest when it's narrow -->
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap">
+                    <Run x:Name="SubtitleText" />
+                    <Run x:Name="UpdatedText" />
+                </TextBlock>
             </StackPanel>
 
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
@@ -238,5 +243,9 @@
             VerticalAlignment="Center"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Visibility="Collapsed" />
+
+        <CommandBar Grid.Row="2" HorizontalAlignment="Right" DefaultLabelPosition="Right">
+            <AppBarButton x:Name="RefreshButton" Click="Refresh_Click" Icon="Refresh" Label="Refresh" />
+        </CommandBar>
     </Grid>
 </Page>

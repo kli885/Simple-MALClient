@@ -143,11 +143,44 @@ public sealed partial class DetailsPanel : UserControl
         TitleText.Text = item.Title;
         ContentScroller.Visibility = Visibility.Collapsed;
         ErrorPanel.Visibility = Visibility.Collapsed;
-        LoadingRing.IsActive = true;
+        LoadingRing.IsActive = false;
+        // Saving always sends status, progress and score, so the form stays off until it shows what MAL has
+        // now. Otherwise an old saved copy could undo changes made on the website.
+        MyListForm.IsEnabled = false;
+        var showingSaved = false;
+        DateTime? savedAt = null;
+        SavedCopyText.Visibility = Visibility.Collapsed;
 
         try
         {
+            var cache = AppServices.Cache;
+            var cacheKey = MediaActions.DetailsKey(item);
+            MediaBase? saved;
+            if (item.IsAnime)
+            {
+                var copy = await cache.ReadAsync<Anime>(cacheKey);
+                (saved, savedAt) = (copy?.Data, copy?.SavedAt);
+            }
+            else
+            {
+                var copy = await cache.ReadAsync<Manga>(cacheKey);
+                (saved, savedAt) = (copy?.Data, copy?.SavedAt);
+            }
+            if (cts.IsCancellationRequested) return;
+            if (saved is not null)
+            {
+                _extras = saved is Anime savedAnime
+                    ? ListEntryExtras.From(savedAnime.MyListStatus)
+                    : ListEntryExtras.From(((Manga)saved).MyListStatus);
+                Populate(saved);
+                ShowContent(scrollOffset);
+                showingSaved = true;
+            }
+            LoadingRing.IsActive = !showingSaved;
+
             var api = AppServices.RequireApi();
+            var stamp = AppServices.Store.EditStamp;
+            var generation = cache.Generation;
             MediaBase media;
             MediaItem storeItem;
             bool statusChanged;
@@ -155,7 +188,8 @@ public sealed partial class DetailsPanel : UserControl
             {
                 var anime = await api.GetAnimeDetailsAsync(item.Id, cts.Token);
                 if (cts.IsCancellationRequested) return;
-                (storeItem, statusChanged) = AppServices.Store.Upsert(anime, anime.MyListStatus);
+                _ = cache.Write(cacheKey, anime, generation);
+                (storeItem, statusChanged) = AppServices.Store.Upsert(anime, anime.MyListStatus, stamp);
                 _extras = ListEntryExtras.From(anime.MyListStatus);
                 media = anime;
             }
@@ -163,7 +197,8 @@ public sealed partial class DetailsPanel : UserControl
             {
                 var manga = await api.GetMangaDetailsAsync(item.Id, cts.Token);
                 if (cts.IsCancellationRequested) return;
-                (storeItem, statusChanged) = AppServices.Store.Upsert(manga, manga.MyListStatus);
+                _ = cache.Write(cacheKey, manga, generation);
+                (storeItem, statusChanged) = AppServices.Store.Upsert(manga, manga.MyListStatus, stamp);
                 _extras = ListEntryExtras.From(manga.MyListStatus);
                 media = manga;
             }
@@ -174,9 +209,15 @@ public sealed partial class DetailsPanel : UserControl
             if (statusChanged) AppServices.Store.NotifyListChanged();
 
             Populate(media);
-            ContentScroller.Visibility = Visibility.Visible;
-            if (scrollOffset > 0) ContentScroller.UpdateLayout(); // measure the new content so the offset isn't clamped
-            ContentScroller.ChangeView(null, scrollOffset, null, disableAnimation: true);
+            MyListForm.IsEnabled = true;
+            if (!showingSaved) ShowContent(scrollOffset);
+        }
+        catch (Exception e) when (!cts.IsCancellationRequested && showingSaved)
+        {
+            SaveStatusText.Text = "Can't edit right now";
+            SavedCopyText.Text = $"Saved copy from {Ui.When(savedAt!.Value.ToLocalTime())}";
+            SavedCopyText.Visibility = Visibility.Visible;
+            MainWindow.Instance.HandleError(e, $"Couldn't refresh {item.Title}. Open it again to retry");
         }
         catch (Exception e) when (!cts.IsCancellationRequested)
         {
@@ -194,13 +235,29 @@ public sealed partial class DetailsPanel : UserControl
         }
     }
 
+    /// <summary>Loads the open title again if it's only a saved copy, or couldn't be loaded at all.</summary>
+    public void ReloadIfNotCurrent()
+    {
+        if (_item is not null && !LoadingRing.IsActive && !MyListForm.IsEnabled)
+            Load(_item, ContentScroller.VerticalOffset);
+    }
+
+    private void ShowContent(double scrollOffset)
+    {
+        ContentScroller.Visibility = Visibility.Visible;
+        if (scrollOffset > 0) ContentScroller.UpdateLayout(); // measure the new content so the offset isn't clamped
+        ContentScroller.ChangeView(null, scrollOffset, null, disableAnimation: true);
+    }
+
     // ---- Details ----
 
     private void Populate(MediaBase m)
     {
         TitleText.Text = m.Title;
         var picture = m.MainPicture?.Large ?? m.MainPicture?.Medium;
-        Poster.Source = picture is null ? null : new BitmapImage(new Uri(picture));
+        var pictureUri = picture is null ? null : new Uri(picture);
+        if ((Poster.Source as BitmapImage)?.UriSource != pictureUri) // don't reload it when only refreshing
+            Poster.Source = pictureUri is null ? null : new BitmapImage(pictureUri);
 
         ScoreText.Text = m.Mean is > 0 ? m.Mean.Value.ToString("0.00") : "N/A";
         ScoredByText.Text = m.NumScoringUsers is > 0 ? $"{m.NumScoringUsers:N0} ratings" : "";
@@ -650,7 +707,7 @@ public sealed partial class DetailsPanel : UserControl
                 SaveStatusText.Text = "Not saved";
                 SaveButton.IsEnabled = true;
             }
-            MainWindow.Instance.HandleError(ex, $"Couldn't save {item.Title}");
+            MainWindow.Instance.HandleError(ex, $"Couldn't save {item.Title}", isEdit: true);
         }
         finally
         {
@@ -683,7 +740,7 @@ public sealed partial class DetailsPanel : UserControl
         }
         catch (Exception ex)
         {
-            MainWindow.Instance.HandleError(ex, $"Couldn't remove {item.Title}");
+            MainWindow.Instance.HandleError(ex, $"Couldn't remove {item.Title}", isEdit: true);
         }
     }
 

@@ -37,7 +37,8 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
    Or open `MalClient.sln` in Visual Studio 2022 with the "Windows application development" workload.
 
 Sign-in happens in your browser on MyAnimeList's own page; the app never sees your password. Tokens are stored
-encrypted for your Windows user in `%LOCALAPPDATA%\MalClient`. Unexpected errors are logged to
+encrypted for your Windows user in `%LOCALAPPDATA%\MalClient`. Copies of your lists and the pages you open are kept in
+its `cache` folder so they load faster; clear them in Settings, or by signing out. Unexpected errors are logged to
 `%LOCALAPPDATA%\MalClient\crash.log`.
 
 ## Project layout

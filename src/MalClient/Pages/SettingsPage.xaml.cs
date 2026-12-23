@@ -14,6 +14,7 @@ public sealed partial class SettingsPage : Page
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         VersionText.Text = $"MAL Client {version?.ToString(3)}";
         AdultSwitch.IsOn = AppSettings.Current.ShowAdultContent;
+        _ = ShowCacheSizeAsync();
     }
 
     private void AdultSwitch_Toggled(object sender, RoutedEventArgs e)
@@ -26,8 +27,23 @@ public sealed partial class SettingsPage : Page
         if (show) AppSettings.Current.CalendarShowAdult = true;
         AppSettings.Current.Save();
         if (AppServices.Api is { } api) api.IncludeAdult = show;
-        // Pages reload their lists when you go back to them; the calendar's list is cached, so drop it.
+        // Saved browse pages and the calendar's list were made with the old setting, so drop them.
+        _ = AppServices.Cache.ClearAsync(BrowsePage.BrowseCacheFolder);
         AppServices.Store.ForgetAllAiring();
+        _ = ShowCacheSizeAsync();
+    }
+
+    private async Task ShowCacheSizeAsync()
+    {
+        var megabytes = await AppServices.Cache.GetSizeAsync() / 1_000_000.0;
+        CacheSizeText.Text = megabytes < 0.1 ? "Using less than 0.1 MB." : $"Using {megabytes:0.0} MB.";
+    }
+
+    private async void ClearCache_Click(object sender, RoutedEventArgs e)
+    {
+        var cleared = await AppServices.Cache.ClearAsync();
+        await ShowCacheSizeAsync();
+        if (!cleared) CacheSizeText.Text += " Some files were in use; try again.";
     }
 
     private void SignOut_Click(object sender, RoutedEventArgs e) => MainWindow.Instance.SignOut();

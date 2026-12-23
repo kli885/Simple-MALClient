@@ -71,6 +71,7 @@ public static class MediaActions
             }, CancellationToken.None);
             statusChanged = item.ApplyListStatus(saved);
             extras = ListEntryExtras.From(saved);
+            _ = UpdateSavedDetailsAsync<Anime>(item, a => a.MyListStatus = saved);
         }
         else
         {
@@ -91,7 +92,9 @@ public static class MediaActions
             }, CancellationToken.None);
             statusChanged = item.ApplyListStatus(saved);
             extras = ListEntryExtras.From(saved);
+            _ = UpdateSavedDetailsAsync<Manga>(item, m => m.MyListStatus = saved);
         }
+        AppServices.Store.RecordEdit(item);
         if (statusChanged) AppServices.Store.NotifyListChanged();
         return extras;
     }
@@ -105,20 +108,46 @@ public static class MediaActions
         {
             await api.RemoveAnimeFromMyListAsync(item.Id, CancellationToken.None);
             statusChanged = item.ApplyListStatus((AnimeListStatus?)null);
+            _ = UpdateSavedDetailsAsync<Anime>(item, a => a.MyListStatus = null);
         }
         else
         {
             await api.RemoveMangaFromMyListAsync(item.Id, CancellationToken.None);
             statusChanged = item.ApplyListStatus((MangaListStatus?)null);
+            _ = UpdateSavedDetailsAsync<Manga>(item, m => m.MyListStatus = null);
         }
+        AppServices.Store.RecordEdit(item);
         if (statusChanged) AppServices.Store.NotifyListChanged();
     }
 
-    /// <summary>+1 episode / chapter, marking it completed when the last one is reached.</summary>
-    public static Task IncrementAsync(MediaItem item)
+    /// <summary>Where the details panel keeps its saved copy of this title.</summary>
+    public static string DetailsKey(MediaItem item) => $"details/{(item.IsAnime ? "anime" : "manga")}-{item.Id}";
+
+    /// <summary>Puts the edit into the saved copy too, so reopening the title doesn't briefly show the old entry.</summary>
+    private static async Task UpdateSavedDetailsAsync<T>(MediaItem item, Action<T> edit) where T : MediaBase
     {
+        var cache = AppServices.Cache;
+        var generation = cache.Generation;
+        if (await cache.ReadAsync<T>(DetailsKey(item)) is not { } saved) return;
+        edit(saved.Data);
+        await cache.Write(DetailsKey(item), saved.Data, generation, saved.SavedAt);
+    }
+
+    /// <summary>+1 episode / chapter, marking it completed when the last one is reached.</summary>
+    public static async Task IncrementAsync(MediaItem item)
+    {
+        try
+        {
+            await AppServices.Store.EnsureEntryCurrentAsync(item);
+        }
+        catch (Exception e)
+        {
+            MainWindow.Instance.HandleError(e, $"Couldn't update {item.Title}", isEdit: true);
+            return;
+        }
+
         var units = item.MyUnits + 1;
-        if (item.TotalUnits > 0 && units > item.TotalUnits) return Task.CompletedTask;
+        if (item.TotalUnits > 0 && units > item.TotalUnits) return;
 
         string? status = null;
         if (item.TotalUnits > 0 && units == item.TotalUnits)
@@ -126,7 +155,7 @@ public static class MediaActions
         else if (item.MyStatus is null || item.MyStatus == Statuses.Planned(item.Kind))
             status = Statuses.InProgress(item.Kind);
 
-        return QuickSaveAsync(item, new ListChange(Status: status, Units: units));
+        await QuickSaveAsync(item, new ListChange(Status: status, Units: units));
     }
 
     public static Task SetStatusAsync(MediaItem item, string status)
@@ -154,7 +183,7 @@ public static class MediaActions
         }
         catch (Exception e)
         {
-            MainWindow.Instance.HandleError(e, $"Couldn't update {item.Title}");
+            MainWindow.Instance.HandleError(e, $"Couldn't update {item.Title}", isEdit: true);
         }
     }
 }

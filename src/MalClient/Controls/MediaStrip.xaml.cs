@@ -24,7 +24,10 @@ public sealed partial class MediaStrip : UserControl
 
     public void SetItems(IEnumerable<StripEntry> entries)
     {
-        Cards.ItemsSource = entries.ToList();
+        var items = entries.ToList();
+        // Same cards as before (a saved copy was just refreshed): leave them, and the scroll position, alone.
+        if (Cards.ItemsSource is List<StripEntry> current && current.SequenceEqual(items)) return;
+        Cards.ItemsSource = items;
         Scroller.ChangeView(0, null, null, disableAnimation: true);
         UpdateArrows();
     }

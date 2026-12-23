@@ -19,7 +19,7 @@ namespace MalClient.Pages;
 /// AniList's airing schedule; everything else (your list, statuses, the details panel) is MyAnimeList.
 /// If AniList can't be reached it falls back to MAL's weekly broadcast slots with estimated episodes.
 /// </summary>
-public sealed partial class CalendarPage : Page
+public sealed partial class CalendarPage : Page, IRefreshable
 {
     private const double MinDayWidth = 120;
     private const int MaxUnscheduled = 100;
@@ -28,6 +28,7 @@ public sealed partial class CalendarPage : Page
     private bool _syncingChips;
     private int _loadVersion;
     private bool _loaded;
+    private DateTime? _updatedAt; // when what's showing was downloaded
 
     // What the current view was built from.
     private DateTime _weekStart;
@@ -122,32 +123,71 @@ public sealed partial class CalendarPage : Page
     /// <summary>"this week", or "that week" when another week is shown.</summary>
     private static string TheWeek => _weekOffset == 0 ? "this week" : "that week";
 
-    private async Task LoadAsync()
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    public Task RefreshAsync() => LoadAsync(refresh: true);
+
+    /// <param name="refresh">Download everything again rather than reusing the last hour's copy.</param>
+    private async Task LoadAsync(bool refresh = false)
     {
         var version = ++_loadVersion;
-        _loaded = false;
-        _weekStart = WeekStart();
-        SyncWeekButtons();
-        Clear();
+        // Refreshing the week that's showing leaves it up meanwhile, and if the download fails.
+        var keepShowing = refresh && _loaded && WeekStart() == _weekStart;
+        if (!keepShowing)
+        {
+            _loaded = false;
+            _updatedAt = null;
+            UpdateAge();
+            _weekStart = WeekStart();
+            SyncWeekButtons();
+            Clear();
+        }
+        RefreshButton.IsEnabled = false;
         EmptyText.Visibility = Visibility.Collapsed;
-        LoadingRing.IsActive = true;
+        LoadingRing.IsActive = refresh;
         try
         {
+            var generation = AppServices.Cache.Generation;
+
+            // Show the saved copy straight away. If it's recent, that's all; otherwise refresh it.
+            if (!keepShowing)
+            {
+                var saved = await AppServices.Store.GetSavedWeekAsync(_weekStart);
+                if (version != _loadVersion) return;
+                if (saved is not null)
+                {
+                    Show(saved.Airing, saved.Episodes);
+                    keepShowing = true;
+                    _updatedAt = saved.At;
+                    UpdateAge();
+                    if (saved.IsRecent && !refresh)
+                    {
+                        // Your list may still be an old copy; when it arrives, ListChanged redraws the badges.
+                        await AppServices.Store.LoadMyListAsync(MediaKind.Anime, force: false);
+                        return;
+                    }
+                }
+            }
+            LoadingRing.IsActive = refresh || !keepShowing;
+
             // Start the AniList download first so it runs alongside MAL's.
-            var schedule = AppServices.Store.LoadAiringScheduleAsync(_weekStart);
+            var schedule = AppServices.Store.LoadAiringScheduleAsync(_weekStart, refresh);
 
             // Your list is needed for the status badge on every tile.
-            await AppServices.Store.LoadMyListAsync(MediaKind.Anime, force: false);
-            var allAiring = await AppServices.Store.LoadAllAiringAsync();
+            await AppServices.Store.LoadMyListAsync(MediaKind.Anime, force: refresh);
+            var allAiring = await AppServices.Store.LoadAllAiringAsync(refresh);
 
             List<AiringEpisode>? episodes;
+            var scheduleLoaded = false;
             try
             {
                 episodes = await schedule;
+                scheduleLoaded = true;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {
-                episodes = null; // fall back to MAL's broadcast times
+                // Keep this week's schedule if it's already showing, else fall back to MAL's broadcast times.
+                episodes = keepShowing ? _schedule : null;
             }
 
             // AniList shows MAL doesn't list as airing (a finale MAL already marks finished, say) would
@@ -164,21 +204,44 @@ public sealed partial class CalendarPage : Page
             }
 
             if (version != _loadVersion) return;
-            _allAiring = allAiring;
-            _schedule = episodes;
-            BuildStreamChips();
-            _loaded = true;
-            Build();
+            if (scheduleLoaded)
+                _updatedAt = AppServices.Store.SaveWeek(_weekStart, allAiring, episodes!, generation);
+            else if (episodes is null)
+                _updatedAt = DateTime.Now; // MAL's broadcast times. (Otherwise it's still the older schedule.)
+            Show(allAiring, episodes);
         }
         catch (Exception ex)
         {
             if (version == _loadVersion)
+            {
+                if (!keepShowing)
+                {
+                    EmptyText.Text = "Couldn't load the airing schedule.";
+                    EmptyText.Visibility = Visibility.Visible;
+                }
                 MainWindow.Instance.HandleError(ex, "Couldn't load the airing schedule");
+            }
         }
         finally
         {
-            if (version == _loadVersion) LoadingRing.IsActive = false;
+            if (version == _loadVersion)
+            {
+                LoadingRing.IsActive = false;
+                RefreshButton.IsEnabled = true;
+                UpdateAge();
+            }
         }
+    }
+
+    public void UpdateAge() => UpdatedText.Text = Ui.LastUpdated(_updatedAt);
+
+    private void Show(List<MediaItem> airing, List<AiringEpisode>? schedule)
+    {
+        _allAiring = airing;
+        _schedule = schedule;
+        BuildStreamChips();
+        _loaded = true;
+        Build();
     }
 
     private void Clear()

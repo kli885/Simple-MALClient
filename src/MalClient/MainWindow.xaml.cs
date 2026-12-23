@@ -1,5 +1,6 @@
 using MalClient.Core;
 using MalClient.Core.Auth;
+using MalClient.Core.Models;
 using MalClient.Pages;
 using MalClient.Services;
 using MalClient.ViewModels;
@@ -23,6 +24,12 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 950));
         Details.CloseRequested += (_, _) => CloseDetails();
         SetUpHistoryShortcuts();
+        AppServices.Connection.Changed += (_, _) => DispatcherQueue.TryEnqueue(UpdateOfflineBar);
+        AppServices.Connection.NetworkBack += (_, _) => DispatcherQueue.TryEnqueue(async () =>
+        {
+            await Task.Delay(1500); // Windows says so slightly before requests start working
+            if (!AppServices.Connection.IsReachable) await ReconnectAsync();
+        });
         _ = StartAsync();
     }
 
@@ -132,6 +139,7 @@ public sealed partial class MainWindow : Window
         AppServices.Auth?.SignOut();
         AppServices.UserName = null;
         AppServices.Store.Clear();
+        _ = AppServices.Cache.ClearAsync();
         CloseDetails();
         ContentFrame.Content = null;
         ContentFrame.BackStack.Clear();
@@ -143,18 +151,28 @@ public sealed partial class MainWindow : Window
         LoginPanel.Visibility = Visibility.Collapsed;
         Nav.Visibility = Visibility.Visible;
 
+        AppServices.UserName = (await AppServices.Cache.ReadAsync<MalUser>("user"))?.Data.Name;
+        Nav.SelectedItem = Nav.MenuItems[0];
+        Navigate("list");
+        await RefreshUserNameAsync(); // alongside the list, which doesn't need to wait for it
+    }
+
+    private async Task RefreshUserNameAsync()
+    {
+        var generation = AppServices.Cache.Generation;
         try
         {
-            AppServices.UserName = (await AppServices.RequireApi().GetMyUserAsync(CancellationToken.None)).Name;
+            var user = await AppServices.RequireApi().GetMyUserAsync(CancellationToken.None);
+            if (AppServices.Auth is not { IsSignedIn: true }) return; // signed out meanwhile
+            _ = AppServices.Cache.Write("user", user, generation);
+            AppServices.UserName = user.Name;
+            (ContentFrame.Content as MyListPage)?.UpdateHeader();
         }
         catch (Exception ex)
         {
-            if (ex is NotSignedInException) { HandleError(ex); return; }
-            // Not fatal: the list page just won't show the user name.
+            // Otherwise not fatal: the list page just won't show the user name.
+            if (ex is NotSignedInException) HandleError(ex);
         }
-
-        Nav.SelectedItem = Nav.MenuItems[0];
-        Navigate("list");
     }
 
     // ---- Navigation ----
@@ -210,10 +228,55 @@ public sealed partial class MainWindow : Window
         Details.Visibility = Visibility.Collapsed;
     }
 
+    // ---- Offline ----
+
+    private void UpdateOfflineBar()
+    {
+        var offline = !AppServices.Connection.IsReachable;
+        if (offline)
+        {
+            OfflineBar.Title = ConnectionMonitor.HasNetwork ? "Can't reach MyAnimeList" : "You're offline";
+            OfflineBar.Message = "Pages you've opened before show their saved copy, which may be out of date. " +
+                                 "Changes to your list can't be saved for now.";
+        }
+        OfflineBar.IsOpen = offline;
+        (ContentFrame.Content as IRefreshable)?.UpdateAge();
+    }
+
+    private async void Retry_Click(object sender, RoutedEventArgs e) => await ReconnectAsync();
+
+    private bool _reconnecting;
+
+    /// <summary>Tries MyAnimeList again and, if it answers, brings what's on screen up to date.</summary>
+    private async Task ReconnectAsync()
+    {
+        if (_reconnecting || AppServices.Auth is not { IsSignedIn: true }) return;
+        _reconnecting = true;
+        RetryButton.IsEnabled = false;
+        try
+        {
+            await RefreshUserNameAsync();
+            if (!AppServices.Connection.IsReachable) return;
+            Details.ReloadIfNotCurrent();
+            if (ContentFrame.Content is IRefreshable page) await page.RefreshAsync();
+        }
+        finally
+        {
+            _reconnecting = false;
+            RetryButton.IsEnabled = true;
+        }
+    }
+
     // ---- Errors ----
 
-    public void HandleError(Exception ex, string? title = null)
+    /// <param name="isEdit">The user was changing something, so say that it failed even if the offline bar is showing.</param>
+    public void HandleError(Exception ex, string? title = null, bool isEdit = false)
     {
+        if (ConnectionMonitor.IsConnectionFailure(ex))
+        {
+            AppServices.Connection.Report(false);
+            if (!isEdit) return; // the offline bar says it all
+        }
         if (ex is NotSignedInException)
         {
             SignOut(ex.Message);

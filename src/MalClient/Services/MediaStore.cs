@@ -6,11 +6,14 @@ using MalClient.ViewModels;
 namespace MalClient.Services;
 
 /// <summary>Keeps one MediaItem per anime/manga and the user's loaded lists.</summary>
-public sealed class MediaStore
+public sealed partial class MediaStore
 {
     private readonly Dictionary<(MediaKind, int), MediaItem> _items = new();
     private readonly Dictionary<MediaKind, Task> _loads = new();
     private readonly Dictionary<MediaKind, DateTime> _loadedAt = new();
+    private readonly HashSet<MediaKind> _current = new();
+    /// <summary>Goes up on sign-out, so downloads still running for the old account are dropped.</summary>
+    private int _session;
     /// <summary>MAL's sequel for anime looked up by ResolveSplitCour (null = it has none).</summary>
     private readonly Dictionary<int, int?> _sequelOf = new();
     /// <summary>Anime whose card data came from MAL (not just from a link or from AniList).</summary>
@@ -29,29 +32,62 @@ public sealed class MediaStore
     public IEnumerable<MediaItem> ListItems(MediaKind kind) =>
         _items.Values.Where(i => i.Kind == kind && i.IsOnList);
 
-    public (MediaItem Item, bool StatusChanged) Upsert(Anime anime, AnimeListStatus? listStatus)
+    // ---- Edits vs downloads ----
+    // Saved copies let you edit a card while its page is still refreshing. That download may have left MAL
+    // before your edit arrived, so its list entry for that title is out of date and must not undo the edit.
+
+    private long _editCount;
+    private readonly Dictionary<(MediaKind, int), long> _lastEdit = new();
+
+    /// <summary>Note this before starting a download, and pass it to Upsert with the results.</summary>
+    public long EditStamp => _editCount;
+
+    private bool EditedSince(MediaKind kind, int id, long stamp) =>
+        _lastEdit.TryGetValue((kind, id), out var edit) && edit > stamp;
+
+    /// <summary>Call after MAL has accepted a change to the user's list entry.</summary>
+    public void RecordEdit(MediaItem item)
+    {
+        _lastEdit[(item.Kind, item.Id)] = ++_editCount;
+        SaveMyList(item.Kind);
+    }
+
+    /// <param name="stamp">EditStamp from before the download started.</param>
+    public (MediaItem Item, bool StatusChanged) Upsert(Anime anime, AnimeListStatus? listStatus, long stamp)
     {
         var item = GetOrAdd(MediaKind.Anime, anime.Id);
         item.ApplyAnime(anime);
         _animeFromMal.Add(anime.Id);
-        return (item, item.ApplyListStatus(listStatus));
+        return (item, !EditedSince(MediaKind.Anime, anime.Id, stamp) && item.ApplyListStatus(listStatus));
     }
 
-    public (MediaItem Item, bool StatusChanged) Upsert(Manga manga, MangaListStatus? listStatus)
+    /// <inheritdoc cref="Upsert(Anime, AnimeListStatus?, long)"/>
+    public (MediaItem Item, bool StatusChanged) Upsert(Manga manga, MangaListStatus? listStatus, long stamp)
     {
         var item = GetOrAdd(MediaKind.Manga, manga.Id);
         item.ApplyManga(manga);
-        return (item, item.ApplyListStatus(listStatus));
+        return (item, !EditedSince(MediaKind.Manga, manga.Id, stamp) && item.ApplyListStatus(listStatus));
     }
 
+    /// <summary>
+    /// For a saved copy of a browse page. Leaves list entries alone (the user's list is a better source than
+    /// an old page), and card data too where MAL has already sent something newer.
+    /// </summary>
+    public List<MediaItem> FromSavedPage(IEnumerable<AnimeEntry> entries) => entries.Select(entry =>
+    {
+        var item = GetOrAdd(MediaKind.Anime, entry.Node.Id);
+        if (!_animeFromMal.Contains(item.Id)) item.ApplyAnime(entry.Node);
+        return item;
+    }).ToList();
+
     /// <summary>For browse pages (search, seasonal, top). Their responses include my_list_status.</summary>
-    public List<MediaItem> UpsertAll(IEnumerable<AnimeEntry> entries)
+    public List<MediaItem> UpsertAll(IEnumerable<AnimeEntry> entries, long stamp)
     {
         var anyChanged = false;
         var result = new List<MediaItem>();
         foreach (var entry in entries)
         {
-            var (item, changed) = Upsert(entry.Node, entry.ListStatus ?? entry.Node.MyListStatus);
+            var (item, changed) = Upsert(entry.Node, entry.ListStatus ?? entry.Node.MyListStatus, stamp);
             anyChanged |= changed;
             result.Add(item);
         }
@@ -79,43 +115,134 @@ public sealed class MediaStore
         return item;
     }
 
-    /// <summary>Loads the user's whole anime or manga list once; pass force to re-download it.</summary>
+    // ---- The user's lists ----
+
+    private static string ListKey(MediaKind kind) => kind == MediaKind.Anime ? "list-anime" : "list-manga";
+
+    /// <summary>True if the list was downloaded since the app started (not just read from disk), under an hour ago.</summary>
+    public bool IsListCurrent(MediaKind kind) =>
+        _current.Contains(kind) && DateTime.Now - ListLoadedAt(kind) < MaxListAge;
+
+    private static readonly TimeSpan MaxListAge = TimeSpan.FromHours(1);
+
+    /// <summary>Fills the list from the copy saved on disk, if there is one and nothing is loaded yet.</summary>
+    public async Task RestoreMyListAsync(MediaKind kind)
+    {
+        if (IsListLoaded(kind)) return;
+        var session = _session;
+        if (kind == MediaKind.Anime)
+        {
+            var saved = await AppServices.Cache.ReadAsync<List<AnimeEntry>>(ListKey(kind));
+            if (saved is null || IsListLoaded(kind) || session != _session) return;
+            // Stamp 0: anything edited since the app started is newer than the saved copy.
+            foreach (var entry in saved.Data) Upsert(entry.Node, entry.ListStatus, stamp: 0);
+            _loadedAt[kind] = saved.SavedAt.ToLocalTime();
+        }
+        else
+        {
+            var saved = await AppServices.Cache.ReadAsync<List<MangaEntry>>(ListKey(kind));
+            if (saved is null || IsListLoaded(kind) || session != _session) return;
+            foreach (var entry in saved.Data) Upsert(entry.Node, entry.ListStatus, stamp: 0);
+            _loadedAt[kind] = saved.SavedAt.ToLocalTime();
+        }
+        NotifyListChanged();
+    }
+
+    /// <summary>Saves the list as it is now, so it can be shown straight away next time.</summary>
+    private void SaveMyList(MediaKind kind)
+    {
+        if (ListLoadedAt(kind) is not { } loadedAt) return; // only part of the list is known
+        var cache = AppServices.Cache;
+        var savedAt = loadedAt.ToUniversalTime();
+        if (kind == MediaKind.Anime)
+            cache.Write(ListKey(kind), ListItems(kind).Select(i => i.ToAnimeEntry()).ToList(), cache.Generation, savedAt);
+        else
+            cache.Write(ListKey(kind), ListItems(kind).Select(i => i.ToMangaEntry()).ToList(), cache.Generation, savedAt);
+    }
+
+    /// <summary>
+    /// Makes sure an item's progress is what MAL has now, not from a saved copy, before changing it relative
+    /// to that (+1). Otherwise it could undo progress made on the website.
+    /// </summary>
+    public async Task EnsureEntryCurrentAsync(MediaItem item)
+    {
+        if (_loads.TryGetValue(item.Kind, out var running) && !running.IsCompleted)
+        {
+            try
+            {
+                await running;
+            }
+            catch (Exception)
+            {
+                // Reported by the page that started it. Ask about just this title instead.
+            }
+        }
+        if (IsListCurrent(item.Kind)) return;
+
+        var api = AppServices.RequireApi();
+        var stamp = EditStamp;
+        bool statusChanged;
+        if (item.IsAnime)
+        {
+            var anime = await api.GetAnimeAsync(item.Id, CancellationToken.None);
+            statusChanged = Upsert(anime, anime.MyListStatus, stamp).StatusChanged;
+        }
+        else
+        {
+            var manga = await api.GetMangaDetailsAsync(item.Id, CancellationToken.None);
+            statusChanged = Upsert(manga, manga.MyListStatus, stamp).StatusChanged;
+        }
+        if (statusChanged) NotifyListChanged();
+    }
+
+    /// <summary>
+    /// Downloads the user's whole anime or manga list, unless that was already done in this run less than
+    /// an hour ago. Pass force to download it anyway.
+    /// </summary>
     public Task LoadMyListAsync(MediaKind kind, bool force)
     {
         if (_loads.TryGetValue(kind, out var running) && !running.IsCompleted) return running;
-        if (IsListLoaded(kind) && !force) return Task.CompletedTask;
+        if (IsListCurrent(kind) && !force) return Task.CompletedTask;
         return _loads[kind] = LoadCoreAsync(kind);
     }
 
     private async Task LoadCoreAsync(MediaKind kind)
     {
         var api = AppServices.RequireApi();
+        var stamp = EditStamp;
+        var session = _session;
         var onList = new HashSet<int>();
         if (kind == MediaKind.Anime)
         {
-            foreach (var entry in await api.GetMyAnimeListAsync(CancellationToken.None))
+            var entries = await api.GetMyAnimeListAsync(CancellationToken.None);
+            if (session != _session) return; // signed out meanwhile
+            foreach (var entry in entries)
             {
-                Upsert(entry.Node, entry.ListStatus);
+                Upsert(entry.Node, entry.ListStatus, stamp);
                 onList.Add(entry.Node.Id);
             }
         }
         else
         {
-            foreach (var entry in await api.GetMyMangaListAsync(CancellationToken.None))
+            var entries = await api.GetMyMangaListAsync(CancellationToken.None);
+            if (session != _session) return;
+            foreach (var entry in entries)
             {
-                Upsert(entry.Node, entry.ListStatus);
+                Upsert(entry.Node, entry.ListStatus, stamp);
                 onList.Add(entry.Node.Id);
             }
         }
 
         // Anything removed from the list elsewhere (e.g. on the website) since we last looked.
-        foreach (var item in ListItems(kind).Where(i => !onList.Contains(i.Id)).ToList())
+        foreach (var item in ListItems(kind).Where(i => !onList.Contains(i.Id) && !EditedSince(kind, i.Id, stamp)).ToList())
         {
             if (item.IsAnime) item.ApplyListStatus((AnimeListStatus?)null);
             else item.ApplyListStatus((MangaListStatus?)null);
         }
 
         _loadedAt[kind] = DateTime.Now;
+        _current.Add(kind);
+        SaveMyList(kind);
         NotifyListChanged();
     }
 
@@ -123,38 +250,65 @@ public sealed class MediaStore
     /// Every anime currently airing (not just ones on the user's list), most popular first.
     /// Downloaded again only when the last copy is over an hour old.
     /// </summary>
-    public Task<List<MediaItem>> LoadAllAiringAsync()
+    /// <param name="force">Download it again however recent the last copy is.</param>
+    public Task<List<MediaItem>> LoadAllAiringAsync(bool force = false)
     {
         if (_airingLoad is { IsCompleted: false }) return _airingLoad;
-        if (_airingLoad is { IsCompletedSuccessfully: true } && DateTime.Now - _airingLoadedAt < TimeSpan.FromHours(1))
+        if (!force && _airingLoad is { IsCompletedSuccessfully: true } && DateTime.Now - _airingLoadedAt < TimeSpan.FromHours(1))
             return _airingLoad;
-        return _airingLoad = LoadAllAiringCoreAsync();
+        var lastGood = _airingLoad is { IsCompletedSuccessfully: true } ? _airingLoad : null;
+        return _airingLoad = LoadAllAiringCoreAsync(lastGood);
     }
 
-    private async Task<List<MediaItem>> LoadAllAiringCoreAsync()
+    private async Task<List<MediaItem>> LoadAllAiringCoreAsync(Task<List<MediaItem>>? lastGood)
     {
-        var entries = await AppServices.RequireApi().GetAiringAnimeAsync(CancellationToken.None);
+        var stamp = EditStamp;
+        var session = _session;
+        List<AnimeEntry> entries;
+        try
+        {
+            entries = await AppServices.RequireApi().GetAiringAnimeAsync(CancellationToken.None);
+        }
+        catch (Exception) when (lastGood is not null && session == _session)
+        {
+            _airingLoad = lastGood; // still there for the next visit
+            throw;
+        }
         _airingLoadedAt = DateTime.Now;
-        return UpsertAll(entries.OrderByDescending(e => e.Node.NumListUsers ?? 0));
+        return UpsertAll(entries.OrderByDescending(e => e.Node.NumListUsers ?? 0), stamp);
     }
 
     /// <summary>
     /// AniList's schedule for the 7 days starting at local midnight on <paramref name="firstDay"/>.
     /// Downloaded again only when the last copy is over an hour old (or the last try failed).
     /// </summary>
-    public Task<List<AiringEpisode>> LoadAiringScheduleAsync(DateTime firstDay)
+    /// <param name="force">Download it again however recent the last copy is.</param>
+    public Task<List<AiringEpisode>> LoadAiringScheduleAsync(DateTime firstDay, bool force = false)
     {
         firstDay = firstDay.Date;
         if (_schedules.TryGetValue(firstDay, out var cached) &&
-            (!cached.Load.IsCompleted || (cached.Load.IsCompletedSuccessfully && DateTime.Now - cached.At < TimeSpan.FromHours(1))))
+            (!cached.Load.IsCompleted || (!force && cached.Load.IsCompletedSuccessfully && DateTime.Now - cached.At < TimeSpan.FromHours(1))))
             return cached.Load;
 
         var from = new DateTimeOffset(firstDay, TimeZoneInfo.Local.GetUtcOffset(firstDay));
         var end = firstDay.AddDays(7);
         var to = new DateTimeOffset(end, TimeZoneInfo.Local.GetUtcOffset(end));
-        var load = AppServices.AniList.GetAiringScheduleAsync(from, to, CancellationToken.None);
+        var load = LoadAsync();
         _schedules[firstDay] = (load, DateTime.Now);
         return load;
+
+        async Task<List<AiringEpisode>> LoadAsync()
+        {
+            try
+            {
+                return await AppServices.AniList.GetAiringScheduleAsync(from, to, CancellationToken.None);
+            }
+            catch (Exception) when (cached.Load is { IsCompletedSuccessfully: true })
+            {
+                _schedules[firstDay] = cached; // still there for the next visit
+                throw;
+            }
+        }
     }
 
     /// <summary>
@@ -167,6 +321,7 @@ public sealed class MediaStore
         if (missing.Count == 0) return;
 
         var api = AppServices.RequireApi();
+        var stamp = EditStamp;
         using var gate = new SemaphoreSlim(4); // a few at a time, to go easy on MAL
         var results = await Task.WhenAll(missing.Select(async id =>
         {
@@ -187,7 +342,7 @@ public sealed class MediaStore
 
         var anyChanged = false;
         foreach (var anime in results)
-            if (anime is not null) anyChanged |= Upsert(anime, anime.MyListStatus).StatusChanged;
+            if (anime is not null) anyChanged |= Upsert(anime, anime.MyListStatus, stamp).StatusChanged;
         if (anyChanged) NotifyListChanged();
     }
 
@@ -251,7 +406,12 @@ public sealed class MediaStore
     }
 
     /// <summary>Drops the cached list of airing anime, e.g. after the adult-content setting changes.</summary>
-    public void ForgetAllAiring() => _airingLoad = null;
+    public void ForgetAllAiring()
+    {
+        _airingLoad = null;
+        _calendarWeeks.Clear();
+        _ = AppServices.Cache.ClearAsync(CalendarFolder);
+    }
 
     public void NotifyListChanged() => ListChanged?.Invoke(this, EventArgs.Empty);
 
@@ -260,6 +420,10 @@ public sealed class MediaStore
         _items.Clear();
         _loads.Clear();
         _loadedAt.Clear();
+        _current.Clear();
+        _lastEdit.Clear();
+        _session++;
+        _calendarWeeks.Clear();
         _animeFromMal.Clear();
         _sequelOf.Clear();
         _airingLoad = null;

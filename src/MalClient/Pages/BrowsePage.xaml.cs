@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using MalClient.Controls;
 using MalClient.Core;
 using MalClient.Core.Models;
@@ -14,7 +15,7 @@ public enum BrowseKind { Search, Seasonal, Ranking, Suggestions }
 public sealed record BrowseRequest(BrowseKind Kind);
 
 /// <summary>Any grid of anime that isn't the user's own list: search, seasonal, top, recommendations.</summary>
-public sealed partial class BrowsePage : Page
+public sealed partial class BrowsePage : Page, IRefreshable
 {
     private static readonly string[] Seasons = ["winter", "spring", "summer", "fall"];
 
@@ -25,6 +26,7 @@ public sealed partial class BrowsePage : Page
     private bool _selectingTab;
     private CancellationTokenSource? _loadCts;
     private string _query = "";
+    private DateTime? _updatedAt; // when what's showing was downloaded
     private int _year;
     private int _seasonIndex;
 
@@ -63,6 +65,7 @@ public sealed partial class BrowsePage : Page
 
         if (_request.Kind == BrowseKind.Search)
         {
+            RefreshButton.IsEnabled = false; // nothing to refresh until you search
             ShowMessage("Type a title and press Enter.");
             SearchBox.Focus(FocusState.Programmatic);
         }
@@ -86,18 +89,68 @@ public sealed partial class BrowsePage : Page
         await LoadAsync();
     }
 
-    private async Task LoadAsync()
+    /// <summary>Where this page's saved copy lives, or null for search, which isn't saved.</summary>
+    private string? CacheKey => _request.Kind switch
+    {
+        BrowseKind.Seasonal => $"{BrowseCacheFolder}/season-{_year}-{Seasons[_seasonIndex]}",
+        BrowseKind.Ranking => $"{BrowseCacheFolder}/top-{_rankingType}",
+        BrowseKind.Suggestions => $"{BrowseCacheFolder}/suggestions",
+        _ => null,
+    };
+
+    public const string BrowseCacheFolder = "browse";
+
+    /// <summary>How old a saved copy can be before it's downloaded again. Past seasons hardly change.</summary>
+    private TimeSpan CacheAge
+    {
+        get
+        {
+            var now = DateTime.Now;
+            var isPastSeason = _request.Kind == BrowseKind.Seasonal &&
+                               (_year, _seasonIndex).CompareTo((now.Year, (now.Month - 1) / 3)) < 0;
+            return isPastSeason ? TimeSpan.FromDays(7) : TimeSpan.FromHours(3);
+        }
+    }
+
+    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
+
+    public Task RefreshAsync() =>
+        _request.Kind == BrowseKind.Search && _query.Length == 0 ? Task.CompletedTask : LoadAsync(refresh: true);
+
+    /// <param name="refresh">Download the page that's showing again, leaving it up meanwhile.</param>
+    private async Task LoadAsync(bool refresh = false)
     {
         _loadCts?.Cancel();
         var cts = _loadCts = new CancellationTokenSource();
 
-        AnimeGrid.ItemsSource = null;
+        var shown = refresh ? AnimeGrid.ItemsSource as ObservableCollection<MediaItem> : null;
+        if (shown is null)
+        {
+            AnimeGrid.ItemsSource = null;
+            _updatedAt = null;
+        }
+        UpdateAge();
         EmptyText.Visibility = Visibility.Collapsed;
-        LoadingRing.IsActive = true;
+        LoadingRing.IsActive = refresh;
+        RefreshButton.IsEnabled = false;
         SeasonText.Text = $"{Formatting.Humanize(Seasons[_seasonIndex])} {_year}";
         try
         {
+            // Show the saved copy straight away. If it's recent, that's all; otherwise refresh it.
+            var cacheKey = CacheKey;
+            if (cacheKey is not null && !refresh && await AppServices.Cache.ReadAsync<List<AnimeEntry>>(cacheKey) is { } saved)
+            {
+                if (cts.IsCancellationRequested) return;
+                AnimeGrid.ItemsSource = shown = new(AppServices.Store.FromSavedPage(saved.Data));
+                _updatedAt = saved.SavedAt.ToLocalTime();
+                if (saved.IsYoungerThan(CacheAge)) return;
+            }
+            if (cts.IsCancellationRequested) return;
+            LoadingRing.IsActive = refresh || shown is null;
+
             var api = AppServices.RequireApi();
+            var stamp = AppServices.Store.EditStamp;
+            var generation = AppServices.Cache.Generation;
             List<AnimeEntry> entries = _request.Kind switch
             {
                 BrowseKind.Search => await api.SearchAnimeAsync(_query, cts.Token),
@@ -107,8 +160,12 @@ public sealed partial class BrowsePage : Page
             };
             if (cts.IsCancellationRequested) return;
 
-            var items = AppServices.Store.UpsertAll(entries);
-            AnimeGrid.ItemsSource = items;
+            _updatedAt = DateTime.Now;
+            if (cacheKey is not null && entries.Count > 0)
+                _ = AppServices.Cache.Write(cacheKey, entries, generation);
+            var items = AppServices.Store.UpsertAll(entries, stamp);
+            if (shown is null || !ListSync.TryUpdate(shown, items))
+                AnimeGrid.ItemsSource = new ObservableCollection<MediaItem>(items);
             if (items.Count == 0)
                 ShowMessage(_request.Kind == BrowseKind.Suggestions
                     ? "MyAnimeList has no suggestions for you yet. Rate a few more anime and check back."
@@ -116,7 +173,7 @@ public sealed partial class BrowsePage : Page
         }
         catch (Exception e) when (!cts.IsCancellationRequested)
         {
-            ShowMessage($"Couldn't load this page.\n{e.Message}");
+            if (shown is null) ShowMessage($"Couldn't load this page.\n{e.Message}");
             MainWindow.Instance.HandleError(e, "Couldn't load anime");
         }
         catch (Exception)
@@ -125,9 +182,16 @@ public sealed partial class BrowsePage : Page
         }
         finally
         {
-            if (_loadCts == cts) LoadingRing.IsActive = false;
+            if (_loadCts == cts)
+            {
+                LoadingRing.IsActive = false;
+                RefreshButton.IsEnabled = true;
+                UpdateAge();
+            }
         }
     }
+
+    public void UpdateAge() => UpdatedText.Text = Ui.LastUpdated(_updatedAt);
 
     private void ShowMessage(string text)
     {
@@ -140,6 +204,12 @@ public sealed partial class BrowsePage : Page
         var query = args.QueryText.Trim();
         if (query.Length < 3)
         {
+            _loadCts?.Cancel();
+            _query = "";
+            _updatedAt = null;
+            UpdateAge();
+            LoadingRing.IsActive = false;
+            RefreshButton.IsEnabled = false;
             AnimeGrid.ItemsSource = null;
             ShowMessage("MyAnimeList needs at least 3 letters to search.");
             return;

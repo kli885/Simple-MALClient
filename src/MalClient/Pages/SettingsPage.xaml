@@ -54,6 +54,29 @@
             </Grid>
         </Border>
 
+        <Border
+            Padding="16"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Saved data" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Copies of your lists and pages you've opened, kept on this PC so they show up faster. Clearing them doesn't change anything on MyAnimeList."
+                        TextWrapping="Wrap" />
+                    <TextBlock x:Name="CacheSizeText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center" Click="ClearCache_Click" Content="Clear cache" />
+            </Grid>
+        </Border>
+
         <StackPanel Spacing="4">
             <TextBlock FontWeight="SemiBold" Text="About" />
             <TextBlock x:Name="VersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

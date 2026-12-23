@@ -16,35 +16,49 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="24,14,24,8" Orientation="Horizontal" Spacing="16">
-            <TextBlock x:Name="HeaderText" VerticalAlignment="Center" Style="{StaticResource SubtitleTextBlockStyle}" />
+        <Grid Margin="24,14,24,8" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock x:Name="HeaderText" VerticalAlignment="Center" Style="{StaticResource SubtitleTextBlockStyle}" />
 
-            <AutoSuggestBox
-                x:Name="SearchBox"
-                Width="380"
-                VerticalAlignment="Center"
-                PlaceholderText="Search anime (at least 3 letters)"
-                QueryIcon="Find"
-                QuerySubmitted="SearchBox_QuerySubmitted"
-                Visibility="Collapsed" />
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    Width="380"
+                    VerticalAlignment="Center"
+                    PlaceholderText="Search anime (at least 3 letters)"
+                    QueryIcon="Find"
+                    QuerySubmitted="SearchBox_QuerySubmitted"
+                    Visibility="Collapsed" />
 
-            <StackPanel
-                x:Name="SeasonPicker"
-                VerticalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="4"
-                Visibility="Collapsed">
-                <Button Click="PreviousSeason_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Previous season">
-                    <FontIcon FontSize="12" Glyph="&#xE76B;" />
-                </Button>
-                <TextBlock x:Name="SeasonText" MinWidth="110" VerticalAlignment="Center" FontSize="16" TextAlignment="Center" />
-                <Button Click="NextSeason_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Next season">
-                    <FontIcon FontSize="12" Glyph="&#xE76C;" />
-                </Button>
+                <StackPanel
+                    x:Name="SeasonPicker"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    Visibility="Collapsed">
+                    <Button Click="PreviousSeason_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Previous season">
+                        <FontIcon FontSize="12" Glyph="&#xE76B;" />
+                    </Button>
+                    <TextBlock x:Name="SeasonText" MinWidth="110" VerticalAlignment="Center" FontSize="16" TextAlignment="Center" />
+                    <Button Click="NextSeason_Click" Style="{StaticResource SubtleButtonStyle}" ToolTipService.ToolTip="Next season">
+                        <FontIcon FontSize="12" Glyph="&#xE76C;" />
+                    </Button>
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
+            <TextBlock
+                x:Name="UpdatedText"
+                Grid.Column="1"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+        </Grid>
 
         <!-- Top Anime categories, only shown on the Top Anime page -->
         <ScrollViewer
@@ -96,5 +110,9 @@
             TextAlignment="Center"
             TextWrapping="Wrap"
             Visibility="Collapsed" />
+
+        <CommandBar Grid.Row="3" HorizontalAlignment="Right" DefaultLabelPosition="Right">
+            <AppBarButton x:Name="RefreshButton" Click="Refresh_Click" Icon="Refresh" Label="Refresh" />
+        </CommandBar>
     </Grid>
 </Page>

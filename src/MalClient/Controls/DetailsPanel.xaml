@@ -87,6 +87,13 @@
         <ScrollViewer x:Name="ContentScroller" Grid.Row="1" Visibility="Collapsed">
             <StackPanel Padding="16,0,16,24" Spacing="16">
 
+                <!-- Only shown when a saved copy couldn't be refreshed -->
+                <TextBlock
+                    x:Name="SavedCopyText"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+
                 <!-- Poster + numbers -->
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
@@ -135,200 +142,208 @@
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="8">
-                    <StackPanel Spacing="12">
-                        <TextBlock FontWeight="SemiBold" Text="My list" />
-                        <ComboBox
-                            x:Name="StatusBox"
-                            HorizontalAlignment="Stretch"
-                            Header="Status"
-                            PlaceholderText="Not on your list"
-                            SelectionChanged="StatusBox_SelectionChanged" />
-                        <!-- RowSpacing is set in code: only needed when the Volumes row is shown (manga) -->
-                        <Grid x:Name="ProgressGrid" ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <!-- Episodes (anime) or chapters (manga) -->
-                            <StackPanel>
-                                <NumberBox
-                                    x:Name="UnitsBox"
-                                    Minimum="0"
-                                    SmallChange="1"
-                                    SpinButtonPlacementMode="Inline"
-                                    ValueChanged="UnitsBox_ValueChanged" />
-                                <TextBlock
-                                    x:Name="TotalUnitsText"
-                                    Margin="2,4,0,0"
-                                    FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-
+                    <!-- Like an HTML fieldset: IsEnabled="False" switches off every field inside.
+                         Off while a saved copy is on screen and the current entry is still loading. -->
+                    <ContentControl
+                        x:Name="MyListForm"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        IsTabStop="False">
+                        <StackPanel Spacing="12">
+                            <TextBlock FontWeight="SemiBold" Text="My list" />
                             <ComboBox
-                                x:Name="ScoreBox"
-                                Grid.Column="1"
+                                x:Name="StatusBox"
                                 HorizontalAlignment="Stretch"
-                                Header="Score"
-                                SelectionChanged="ScoreBox_SelectionChanged" />
+                                Header="Status"
+                                PlaceholderText="Not on your list"
+                                SelectionChanged="StatusBox_SelectionChanged" />
+                            <!-- RowSpacing is set in code: only needed when the Volumes row is shown (manga) -->
+                            <Grid x:Name="ProgressGrid" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
-                            <!-- Volumes, manga only -->
-                            <StackPanel x:Name="VolumesPanel" Grid.Row="1">
-                                <NumberBox
-                                    x:Name="VolumesBox"
-                                    Header="Volumes"
-                                    Minimum="0"
-                                    SmallChange="1"
-                                    SpinButtonPlacementMode="Inline"
-                                    ValueChanged="VolumesBox_ValueChanged" />
-                                <TextBlock
-                                    x:Name="TotalVolumesText"
-                                    Margin="2,4,0,0"
-                                    FontSize="12"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                        </Grid>
-                        <!-- Like the website, only offered for completed entries -->
-                        <CheckBox x:Name="RepeatingBox" Click="RepeatingBox_Click" />
-
-                        <!-- Dates sit outside "More options", as on the website.
-                             Side by side when there's room, stacked when the panel is narrow (see UpdateDatesLayout). -->
-                        <Grid x:Name="DatesGrid" ColumnSpacing="12" SizeChanged="DatesGrid_SizeChanged">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-
-                            <StackPanel x:Name="StartDateGroup" Spacing="4">
-                                <TextBlock Text="Start date" />
-                                <Grid ColumnSpacing="4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <CalendarDatePicker
-                                        x:Name="StartDatePicker"
-                                        MinWidth="0"
-                                        HorizontalAlignment="Stretch"
-                                        DateChanged="DatePicker_DateChanged"
-                                        PlaceholderText="Not set" />
-                                    <Button x:Name="StartTodayButton" Grid.Column="1" Click="StartToday_Click" Content="Today" />
-                                </Grid>
-                                <!-- Like the website's "Unknown Date" link -->
-                                <HyperlinkButton
-                                    x:Name="StartClearLink"
-                                    Margin="0,-4,0,0"
-                                    Padding="2,0"
-                                    Click="StartClear_Click"
-                                    Content="Clear"
-                                    FontSize="11"
-                                    ToolTipService.ToolTip="Unknown date" />
-                            </StackPanel>
-
-                            <StackPanel x:Name="FinishDateGroup" Grid.Column="1" Spacing="4">
-                                <TextBlock Text="Finish date" />
-                                <Grid ColumnSpacing="4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <CalendarDatePicker
-                                        x:Name="FinishDatePicker"
-                                        MinWidth="0"
-                                        HorizontalAlignment="Stretch"
-                                        DateChanged="DatePicker_DateChanged"
-                                        PlaceholderText="Not set" />
-                                    <Button Grid.Column="1" Click="FinishToday_Click" Content="Today" />
-                                </Grid>
-                                <!-- Like the website's "Unknown Date" link -->
-                                <HyperlinkButton
-                                    x:Name="FinishClearLink"
-                                    Margin="0,-4,0,0"
-                                    Padding="2,0"
-                                    Click="FinishClear_Click"
-                                    Content="Clear"
-                                    FontSize="11"
-                                    ToolTipService.ToolTip="Unknown date" />
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- The website's "advanced" fields -->
-                        <Expander
-                            x:Name="MoreOptions"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            Collapsed="MoreOptions_Collapsed"
-                            Expanding="MoreOptions_Expanding"
-                            Header="More options">
-                            <StackPanel Spacing="12">
-                                <TextBox
-                                    x:Name="TagsBox"
-                                    Header="Tags"
-                                    PlaceholderText="Separate tags with commas"
-                                    TextChanged="TextField_TextChanged" />
-
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ComboBox
-                                        x:Name="PriorityBox"
-                                        HorizontalAlignment="Stretch"
-                                        Header="Priority"
-                                        SelectionChanged="Field_SelectionChanged">
-                                        <ComboBoxItem Content="Low" />
-                                        <ComboBoxItem Content="Medium" />
-                                        <ComboBoxItem Content="High" />
-                                    </ComboBox>
+                                <!-- Episodes (anime) or chapters (manga) -->
+                                <StackPanel>
                                     <NumberBox
-                                        x:Name="TimesRepeatedBox"
-                                        Grid.Column="1"
+                                        x:Name="UnitsBox"
                                         Minimum="0"
                                         SmallChange="1"
                                         SpinButtonPlacementMode="Inline"
-                                        ValueChanged="TimesRepeatedBox_ValueChanged" />
-                                </Grid>
+                                        ValueChanged="UnitsBox_ValueChanged" />
+                                    <TextBlock
+                                        x:Name="TotalUnitsText"
+                                        Margin="2,4,0,0"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
 
                                 <ComboBox
-                                    x:Name="RepeatValueBox"
+                                    x:Name="ScoreBox"
+                                    Grid.Column="1"
                                     HorizontalAlignment="Stretch"
-                                    SelectionChanged="Field_SelectionChanged">
-                                    <ComboBoxItem Content="Not set" />
-                                    <ComboBoxItem Content="Very low" />
-                                    <ComboBoxItem Content="Low" />
-                                    <ComboBoxItem Content="Medium" />
-                                    <ComboBoxItem Content="High" />
-                                    <ComboBoxItem Content="Very high" />
-                                </ComboBox>
+                                    Header="Score"
+                                    SelectionChanged="ScoreBox_SelectionChanged" />
 
-                                <TextBox
-                                    x:Name="CommentsBox"
-                                    MinHeight="80"
-                                    AcceptsReturn="True"
-                                    Header="Notes"
-                                    TextChanged="TextField_TextChanged"
-                                    TextWrapping="Wrap" />
+                                <!-- Volumes, manga only -->
+                                <StackPanel x:Name="VolumesPanel" Grid.Row="1">
+                                    <NumberBox
+                                        x:Name="VolumesBox"
+                                        Header="Volumes"
+                                        Minimum="0"
+                                        SmallChange="1"
+                                        SpinButtonPlacementMode="Inline"
+                                        ValueChanged="VolumesBox_ValueChanged" />
+                                    <TextBlock
+                                        x:Name="TotalVolumesText"
+                                        Margin="2,4,0,0"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </Grid>
+                            <!-- Like the website, only offered for completed entries -->
+                            <CheckBox x:Name="RepeatingBox" Click="RepeatingBox_Click" />
+
+                            <!-- Dates sit outside "More options", as on the website.
+                                 Side by side when there's room, stacked when the panel is narrow (see UpdateDatesLayout). -->
+                            <Grid x:Name="DatesGrid" ColumnSpacing="12" SizeChanged="DatesGrid_SizeChanged">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel x:Name="StartDateGroup" Spacing="4">
+                                    <TextBlock Text="Start date" />
+                                    <Grid ColumnSpacing="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <CalendarDatePicker
+                                            x:Name="StartDatePicker"
+                                            MinWidth="0"
+                                            HorizontalAlignment="Stretch"
+                                            DateChanged="DatePicker_DateChanged"
+                                            PlaceholderText="Not set" />
+                                        <Button x:Name="StartTodayButton" Grid.Column="1" Click="StartToday_Click" Content="Today" />
+                                    </Grid>
+                                    <!-- Like the website's "Unknown Date" link -->
+                                    <HyperlinkButton
+                                        x:Name="StartClearLink"
+                                        Margin="0,-4,0,0"
+                                        Padding="2,0"
+                                        Click="StartClear_Click"
+                                        Content="Clear"
+                                        FontSize="11"
+                                        ToolTipService.ToolTip="Unknown date" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="FinishDateGroup" Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="Finish date" />
+                                    <Grid ColumnSpacing="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <CalendarDatePicker
+                                            x:Name="FinishDatePicker"
+                                            MinWidth="0"
+                                            HorizontalAlignment="Stretch"
+                                            DateChanged="DatePicker_DateChanged"
+                                            PlaceholderText="Not set" />
+                                        <Button Grid.Column="1" Click="FinishToday_Click" Content="Today" />
+                                    </Grid>
+                                    <!-- Like the website's "Unknown Date" link -->
+                                    <HyperlinkButton
+                                        x:Name="FinishClearLink"
+                                        Margin="0,-4,0,0"
+                                        Padding="2,0"
+                                        Click="FinishClear_Click"
+                                        Content="Clear"
+                                        FontSize="11"
+                                        ToolTipService.ToolTip="Unknown date" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- The website's "advanced" fields -->
+                            <Expander
+                                x:Name="MoreOptions"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                Collapsed="MoreOptions_Collapsed"
+                                Expanding="MoreOptions_Expanding"
+                                Header="More options">
+                                <StackPanel Spacing="12">
+                                    <TextBox
+                                        x:Name="TagsBox"
+                                        Header="Tags"
+                                        PlaceholderText="Separate tags with commas"
+                                        TextChanged="TextField_TextChanged" />
+
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox
+                                            x:Name="PriorityBox"
+                                            HorizontalAlignment="Stretch"
+                                            Header="Priority"
+                                            SelectionChanged="Field_SelectionChanged">
+                                            <ComboBoxItem Content="Low" />
+                                            <ComboBoxItem Content="Medium" />
+                                            <ComboBoxItem Content="High" />
+                                        </ComboBox>
+                                        <NumberBox
+                                            x:Name="TimesRepeatedBox"
+                                            Grid.Column="1"
+                                            Minimum="0"
+                                            SmallChange="1"
+                                            SpinButtonPlacementMode="Inline"
+                                            ValueChanged="TimesRepeatedBox_ValueChanged" />
+                                    </Grid>
+
+                                    <ComboBox
+                                        x:Name="RepeatValueBox"
+                                        HorizontalAlignment="Stretch"
+                                        SelectionChanged="Field_SelectionChanged">
+                                        <ComboBoxItem Content="Not set" />
+                                        <ComboBoxItem Content="Very low" />
+                                        <ComboBoxItem Content="Low" />
+                                        <ComboBoxItem Content="Medium" />
+                                        <ComboBoxItem Content="High" />
+                                        <ComboBoxItem Content="Very high" />
+                                    </ComboBox>
+
+                                    <TextBox
+                                        x:Name="CommentsBox"
+                                        MinHeight="80"
+                                        AcceptsReturn="True"
+                                        Header="Notes"
+                                        TextChanged="TextField_TextChanged"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Expander>
+
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="SaveButton" Click="Save_Click" Style="{StaticResource AccentButtonStyle}" />
+                                <Button x:Name="RemoveButton" Click="Remove_Click" Content="Remove" />
+                                <TextBlock
+                                    x:Name="SaveStatusText"
+                                    VerticalAlignment="Center"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
-                        </Expander>
-
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="SaveButton" Click="Save_Click" Style="{StaticResource AccentButtonStyle}" />
-                            <Button x:Name="RemoveButton" Click="Remove_Click" Content="Remove" />
-                            <TextBlock
-                                x:Name="SaveStatusText"
-                                VerticalAlignment="Center"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                    </StackPanel>
+                    </ContentControl>
                 </Border>
 
                 <StackPanel Spacing="6">

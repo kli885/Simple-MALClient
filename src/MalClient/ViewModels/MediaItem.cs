@@ -107,6 +107,55 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
         status?.Status, status?.Score ?? 0, status?.IsRereading ?? false, status?.UpdatedAt,
         episodes: 0, chapters: status?.NumChaptersRead ?? 0, volumes: status?.NumVolumesRead ?? 0);
 
+    /// <summary>The card data and list entry in MAL's format, for saving the list to disk.</summary>
+    public AnimeEntry ToAnimeEntry() => new()
+    {
+        Node = FillCommon(new Anime
+        {
+            NumEpisodes = NumEpisodes,
+            Broadcast = Broadcast,
+            StartSeason = StartSeason,
+            StartDate = StartDate,
+            Rating = Rating,
+        }),
+        ListStatus = new AnimeListStatus
+        {
+            Status = MyStatus,
+            Score = MyScore,
+            NumEpisodesWatched = MyEpisodes,
+            IsRewatching = IsRepeating,
+            UpdatedAt = UpdatedAt,
+        },
+    };
+
+    /// <inheritdoc cref="ToAnimeEntry"/>
+    public MangaEntry ToMangaEntry() => new()
+    {
+        Node = FillCommon(new Manga { NumChapters = NumChapters, NumVolumes = NumVolumes }),
+        ListStatus = new MangaListStatus
+        {
+            Status = MyStatus,
+            Score = MyScore,
+            NumChaptersRead = MyChapters,
+            NumVolumesRead = MyVolumes,
+            IsRereading = IsRepeating,
+            UpdatedAt = UpdatedAt,
+        },
+    };
+
+    private T FillCommon<T>(T media) where T : MediaBase
+    {
+        media.Id = Id;
+        media.Title = Title;
+        media.AlternativeTitles = new AlternativeTitles { En = EnglishTitle };
+        media.MainPicture = ImageUri is null ? null : new Picture { Large = ImageUri.OriginalString };
+        media.MediaType = MediaType;
+        media.Mean = Mean;
+        media.NumListUsers = Members;
+        media.Status = AiringStatus;
+        return media;
+    }
+
     private bool SetListEntry(string? status, int score, bool repeating, DateTimeOffset? updatedAt,
         int episodes, int chapters, int volumes)
     {
