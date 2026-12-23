@@ -11,6 +11,9 @@ public sealed class AppSettings
 
     public double DetailsPanelWidth { get; set; } = 440;
 
+    /// <summary>Volume of openings and endings, 0 to 1.</summary>
+    public double PlayerVolume { get; set; } = 0.5;
+
     /// <summary>Whether the details panel's "More options" section is open.</summary>
     public bool DetailsMoreOptionsExpanded { get; set; }
 

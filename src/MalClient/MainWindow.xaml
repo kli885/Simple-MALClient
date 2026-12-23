@@ -127,5 +127,34 @@
                     TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
+
+        <!-- An opening or ending in full screen: covers everything else -->
+        <Grid
+            x:Name="FullScreenLayer"
+            Grid.RowSpan="99"
+            Grid.ColumnSpan="99"
+            Background="Black"
+            Visibility="Collapsed">
+            <MediaPlayerElement
+                x:Name="FullScreenVideo"
+                AreTransportControlsEnabled="True"
+                DoubleTapped="FullScreenVideo_DoubleTapped">
+                <MediaPlayerElement.TransportControls>
+                    <MediaTransportControls IsZoomButtonVisible="False" />
+                </MediaPlayerElement.TransportControls>
+            </MediaPlayerElement>
+            <Button
+                x:Name="LeaveFullScreenButton"
+                Margin="16"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                AutomationProperties.Name="Leave full screen"
+                Background="{StaticResource CardOverlayBrush}"
+                BorderThickness="0"
+                Click="LeaveFullScreen_Click"
+                ToolTipService.ToolTip="Leave full screen (Esc)">
+                <FontIcon FontSize="14" Glyph="&#xE73F;" />
+            </Button>
+        </Grid>
     </Grid>
 </Window>

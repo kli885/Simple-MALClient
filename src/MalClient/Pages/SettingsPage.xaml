@@ -82,7 +82,7 @@
             <TextBlock x:Name="VersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <TextBlock
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="An unofficial MyAnimeList client. Not affiliated with MyAnimeList. Data comes from the official MyAnimeList API; the calendar's airing schedule comes from AniList."
+                Text="An unofficial MyAnimeList client. Not affiliated with MyAnimeList. Data comes from the official MyAnimeList API; the calendar's airing schedule and the streaming links come from AniList, the videos and audio of openings and endings from AnimeThemes, and the characters and voice actors from Tenrai."
                 TextWrapping="Wrap" />
         </StackPanel>
     </StackPanel>

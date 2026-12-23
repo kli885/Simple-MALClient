@@ -28,7 +28,8 @@ public sealed class MalApiClient(AuthService auth, HttpClient http)
         "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity," +
         "num_list_users,num_scoring_users,media_type,status,genres,num_episodes,start_season," +
         "my_list_status{start_date,finish_date,priority,num_times_rewatched,rewatch_value,tags,comments}," +
-        "broadcast,source,average_episode_duration,rating,studios,background,related_anime,related_manga,recommendations";
+        "broadcast,source,average_episode_duration,rating,studios,background,related_anime,related_manga,recommendations," +
+        "opening_themes,ending_themes";
 
     private const string MangaNodeFields =
         "id,title,main_picture,alternative_titles,media_type,num_volumes,num_chapters,mean,status";

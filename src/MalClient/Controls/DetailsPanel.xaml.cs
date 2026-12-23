@@ -1,10 +1,12 @@
 using MalClient.Core;
+using MalClient.Core.Api;
 using MalClient.Core.Auth;
 using MalClient.Core.Models;
 using MalClient.Services;
 using MalClient.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
@@ -107,6 +109,7 @@ public sealed partial class DetailsPanel : UserControl
     {
         _loadCts?.Cancel();
         _item = null;
+        ThemeSongs.Stop();
         _history.Clear();
         _historyIndex = -1;
         UpdateHistoryButtons();
@@ -135,6 +138,7 @@ public sealed partial class DetailsPanel : UserControl
 
     private async void Load(MediaItem item, double scrollOffset)
     {
+        if (_item is null || !SameTitle(_item, item)) ThemeSongs.Stop();
         _item = item;
         _loadCts?.Cancel();
         var cts = _loadCts = new CancellationTokenSource();
@@ -165,7 +169,9 @@ public sealed partial class DetailsPanel : UserControl
                 var copy = await cache.ReadAsync<Manga>(cacheKey);
                 (saved, savedAt) = (copy?.Data, copy?.SavedAt);
             }
+            var refreshExtras = await ShowSavedExtrasAsync(item, cts.Token);
             if (cts.IsCancellationRequested) return;
+            _ = refreshExtras(); // alongside the rest, which doesn't need to wait for it
             if (saved is not null)
             {
                 _extras = saved is Anime savedAnime
@@ -278,6 +284,8 @@ public sealed partial class DetailsPanel : UserControl
         if (m is Anime anime) AddAnimeInfo(anime);
         else if (m is Manga manga) AddMangaInfo(manga);
 
+        _anime = m as Anime;
+        ShowThemeSongs();
         PopulateRelated(m);
         PopulateRecommendations(m);
 
@@ -366,6 +374,93 @@ public sealed partial class DetailsPanel : UserControl
     }
 
     private void Strip_ItemInvoked(object? sender, MediaItem item) => Show(item);
+
+    // ---- Characters, streaming links and playable songs, which come from other services than MAL ----
+
+    private static readonly TimeSpan ExtrasMaxAge = TimeSpan.FromDays(1);
+
+    private Anime? _anime;
+    private List<PlayableTheme>? _themes;
+    private bool _themesFailed;
+
+    /// <summary>
+    /// Shows the saved copies (or clears the previous title's), and gives a function that downloads the ones that
+    /// are missing or over a day old. One not working only affects its own section.
+    /// </summary>
+    private async Task<Func<Task>> ShowSavedExtrasAsync(MediaItem item, CancellationToken ct)
+    {
+        var characters = PrepareAsync("characters", item, ct,
+            token => AppServices.Tenrai.GetCharactersAsync(item.Kind, item.Id, token),
+            (list, failed) => Characters.Show(list, failed, item));
+        if (!item.IsAnime)
+        {
+            var refreshCharacters = await characters;
+            if (!ct.IsCancellationRequested)
+            {
+                ShowStreamingLinks(null);
+                (_themes, _themesFailed) = (null, false);
+            }
+            return refreshCharacters;
+        }
+
+        var refreshes = await Task.WhenAll(
+            characters,
+            PrepareAsync("streaming", item, ct,
+                token => AppServices.AniList.GetStreamingLinksAsync(item.Id, token),
+                (links, _) => ShowStreamingLinks(links)),
+            PrepareAsync("themes", item, ct,
+                token => AppServices.AnimeThemes.GetThemesAsync(item.Id, token),
+                (themes, failed) =>
+                {
+                    (_themes, _themesFailed) = (themes, failed);
+                    ShowThemeSongs();
+                }));
+        return () => Task.WhenAll(refreshes.Select(refresh => refresh()));
+    }
+
+    /// <param name="show">Gets the data (null if there's none yet), and whether downloading it failed.</param>
+    private static async Task<Func<Task>> PrepareAsync<T>(
+        string folder, MediaItem item, CancellationToken ct, Func<CancellationToken, Task<T>> download, Action<T?, bool> show)
+        where T : class
+    {
+        var cache = AppServices.Cache;
+        var key = $"{folder}/{(item.IsAnime ? "anime" : "manga")}-{item.Id}";
+        var saved = await cache.ReadAsync<T>(key);
+        if (!ct.IsCancellationRequested) show(saved?.Data, false);
+
+        return async () =>
+        {
+            if (saved?.IsYoungerThan(ExtrasMaxAge) == true) return;
+            var generation = cache.Generation;
+            try
+            {
+                var data = await download(ct);
+                _ = cache.Write(key, data, generation);
+                if (!ct.IsCancellationRequested) show(data, false);
+            }
+            catch (Exception)
+            {
+                // Including unexpected answers: these are extras, so they shouldn't get in the way of the rest.
+                if (!ct.IsCancellationRequested && saved is null) show(null, true);
+            }
+        };
+    }
+
+    private void ShowThemeSongs() =>
+        ThemeSongs.Show(_anime is null || _item?.Id != _anime.Id ? [] : ThemeSong.Combine(_anime, _themes ?? []), _themesFailed);
+
+    private void ShowStreamingLinks(List<StreamingLink>? links)
+    {
+        StreamingText.Inlines.Clear();
+        foreach (var link in links ?? [])
+        {
+            if (StreamingText.Inlines.Count > 0) StreamingText.Inlines.Add(new Run { Text = "  ·  " });
+            var hyperlink = new Hyperlink { NavigateUri = new Uri(link.Url), UnderlineStyle = UnderlineStyle.None };
+            hyperlink.Inlines.Add(new Run { Text = link.Name.Replace(' ', '\u00A0') }); // don't break inside a name
+            StreamingText.Inlines.Add(hyperlink);
+        }
+        StreamingSection.Visibility = Ui.VisibleIf(links is { Count: > 0 });
+    }
 
     private static Brush SecondaryText => (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
 

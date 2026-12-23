@@ -4,6 +4,7 @@ using MalClient.Core.Models;
 using MalClient.Pages;
 using MalClient.Services;
 using MalClient.ViewModels;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -24,7 +25,11 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 950));
         Details.CloseRequested += (_, _) => CloseDetails();
         SetUpHistoryShortcuts();
-        Closed += (_, _) => QuietWaitContext.WindowClosed();
+        Closed += (_, _) =>
+        {
+            Details.Clear(); // stops any opening or ending that's playing
+            QuietWaitContext.WindowClosed();
+        };
 
         // These can come from any thread. Unlike DispatcherQueue, this does nothing once the window has closed.
         var ui = SynchronizationContext.Current!;
@@ -54,6 +59,12 @@ public sealed partial class MainWindow : Window
         // see them. The "preview" event reaches the window before the grid.
         root.PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == VirtualKey.Escape && _fullScreenFor is not null)
+            {
+                LeaveFullScreen();
+                e.Handled = true;
+                return;
+            }
             if (e.KeyStatus.IsMenuKeyDown && e.Key is (VirtualKey.Left or VirtualKey.Right))
                 e.Handled = DetailsHistory(back: e.Key == VirtualKey.Left);
         };
@@ -235,6 +246,39 @@ public sealed partial class MainWindow : Window
         Details.Clear();
         Details.Visibility = Visibility.Collapsed;
     }
+
+    // ---- Full screen video ----
+
+    /// <summary>The small player the full screen one stands in for, while there is one.</summary>
+    private MediaPlayerElement? _fullScreenFor;
+
+    /// <summary>Carries on with a small player's video in one that covers the whole screen.</summary>
+    /// <remarks>WinUI's own IsFullWindow does nothing in a desktop app.</remarks>
+    public void ShowFullScreen(MediaPlayerElement small)
+    {
+        if (_fullScreenFor is not null || small.MediaPlayer is not { } player) return;
+        _fullScreenFor = small;
+        small.SetMediaPlayer(null); // a player can only be shown in one place at a time
+        FullScreenVideo.SetMediaPlayer(player);
+        FullScreenLayer.Visibility = Visibility.Visible;
+        AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        LeaveFullScreenButton.Focus(FocusState.Programmatic); // so Esc, Enter and Space work straight away
+    }
+
+    public void LeaveFullScreen()
+    {
+        if (_fullScreenFor is not { } small) return;
+        _fullScreenFor = null;
+        var player = FullScreenVideo.MediaPlayer;
+        FullScreenVideo.SetMediaPlayer(null);
+        FullScreenLayer.Visibility = Visibility.Collapsed;
+        AppWindow.SetPresenter(AppWindowPresenterKind.Default);
+        small.SetMediaPlayer(player);
+    }
+
+    private void LeaveFullScreen_Click(object sender, RoutedEventArgs e) => LeaveFullScreen();
+
+    private void FullScreenVideo_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => LeaveFullScreen();
 
     // ---- Offline ----
 

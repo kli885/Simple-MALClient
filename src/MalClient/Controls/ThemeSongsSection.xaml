@@ -1,0 +1,22 @@
+<UserControl
+    x:Class="MalClient.Controls.ThemeSongsSection"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The rows are made in ThemeSongsSection.xaml.cs, because the player goes in between them -->
+    <StackPanel Spacing="12">
+        <StackPanel x:Name="OpeningsGroup" Spacing="6">
+            <TextBlock FontWeight="SemiBold" Text="Openings" />
+            <StackPanel x:Name="OpeningRows" Spacing="6" />
+        </StackPanel>
+        <StackPanel x:Name="EndingsGroup" Spacing="6">
+            <TextBlock FontWeight="SemiBold" Text="Endings" />
+            <StackPanel x:Name="EndingRows" Spacing="6" />
+        </StackPanel>
+        <TextBlock
+            x:Name="SourceText"
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+            TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

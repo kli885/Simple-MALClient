@@ -1,19 +1,15 @@
 using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace MalClient.Core.Api;
 
 /// <summary>
-/// AniList's public GraphQL API (https://docs.anilist.co), used only for the airing schedule: MAL has no
-/// "which episode airs when" data. Public queries need no account or key. Each result carries the
+/// AniList's public GraphQL API (https://docs.anilist.co), used for what MAL doesn't have: which episode
+/// airs when, and where to watch. Public queries need no account or key. Each result carries the
 /// MAL ID, so the rest of the app keeps working with MAL titles.
 /// </summary>
 public sealed class AniListClient(HttpClient http)
 {
     private const string Endpoint = "https://graphql.anilist.co";
-
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private const string ScheduleQuery = """
         query ($from: Int, $to: Int, $page: Int) {
@@ -53,44 +49,45 @@ public sealed class AniListClient(HttpClient http)
         return results;
     }
 
-    private async Task<T> QueryAsync<T>(string query, object variables, CancellationToken ct) where T : class
-    {
-        for (var attempt = 0; ; attempt++)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint)
-            {
-                Content = JsonContent.Create(new { query, variables }),
-            };
-            request.Headers.Accept.ParseAdd("application/json");
-            using var response = await http.SendAsync(request, ct);
-
-            // AniList allows about 30 requests a minute and says how long to wait when you go over.
-            if (response.StatusCode == HttpStatusCode.TooManyRequests && attempt == 0)
-            {
-                var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(10);
-                await Task.Delay(wait < TimeSpan.FromSeconds(60) ? wait : TimeSpan.FromSeconds(60), ct);
-                continue;
-            }
-
-            if (!response.IsSuccessStatusCode)
-                throw new HttpRequestException($"AniList returned {(int)response.StatusCode} {response.StatusCode}");
-
-            var body = await response.Content.ReadFromJsonAsync<GraphQlResponse<T>>(Json, ct);
-            if (body?.Data is null)
-                throw new HttpRequestException($"AniList returned an error: {body?.Errors?.FirstOrDefault()?.Message ?? "no data"}");
-            return body.Data;
+    private const string StreamingQuery = """
+        query ($id: Int) {
+          Media(idMal: $id, type: ANIME) {
+            externalLinks { site url type language isDisabled }
+          }
         }
+        """;
+
+    /// <summary>The official streaming services an anime is on. Empty if AniList doesn't know any.</summary>
+    /// <param name="malId">MyAnimeList's ID.</param>
+    public async Task<List<StreamingLink>> GetStreamingLinksAsync(int malId, CancellationToken ct)
+    {
+        MediaResult result;
+        try
+        {
+            result = await QueryAsync<MediaResult>(StreamingQuery, new { id = malId }, ct);
+        }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            return []; // AniList doesn't have this anime
+        }
+
+        var links = (result.Media?.ExternalLinks ?? [])
+            .Where(l => l is { Type: "STREAMING", IsDisabled: not true } && !string.IsNullOrEmpty(l.Site) &&
+                        Uri.TryCreate(l.Url, UriKind.Absolute, out var url) && url.Scheme is "https" or "http")
+            .DistinctBy(l => l.Url)
+            .ToList();
+        // The same service can be listed once per language; only then is the language worth showing.
+        return links.Select(l => new StreamingLink(
+            links.Count(other => other.Site == l.Site) > 1 && !string.IsNullOrEmpty(l.Language) ? $"{l.Site} ({l.Language})" : l.Site!,
+            l.Url!)).ToList();
     }
 
-    private sealed class GraphQlResponse<T> where T : class
-    {
-        public T? Data { get; set; }
-        public List<GraphQlError>? Errors { get; set; }
-    }
+    private Task<T> QueryAsync<T>(string query, object variables, CancellationToken ct) where T : class =>
+        GraphQl.QueryAsync<T>(http, "AniList", Endpoint, query, variables, ct);
 
-    private sealed class GraphQlError
+    private sealed class MediaResult
     {
-        public string? Message { get; set; }
+        public AniListMedia? Media { get; set; }
     }
 
     private sealed class SchedulePage
@@ -163,4 +160,10 @@ public sealed class AniListLink
     public string? Site { get; set; }
     /// <summary>STREAMING, INFO, SOCIAL</summary>
     public string? Type { get; set; }
+    public string? Url { get; set; }
+    public string? Language { get; set; }
+    public bool? IsDisabled { get; set; }
 }
+
+/// <summary>A streaming service and the anime's page on it.</summary>
+public sealed record StreamingLink(string Name, string Url);

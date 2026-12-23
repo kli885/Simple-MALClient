@@ -32,8 +32,13 @@ public static class AppServices
 
     public static ListPosterSaver ListPosters { get; } = new(Store);
 
-    /// <summary>For the calendar's airing schedule. Needs no account or key, so it exists even before sign-in.</summary>
+    // These need no account or key, so they exist even before sign-in.
+    /// <summary>For the calendar's airing schedule, and where to watch an anime.</summary>
     public static AniListClient AniList { get; } = new(CreateHttp());
+    /// <summary>For playing openings and endings.</summary>
+    public static AnimeThemesClient AnimeThemes { get; } = new(CreateHttp());
+    /// <summary>For characters and voice actors.</summary>
+    public static TenraiClient Tenrai { get; } = new(CreateHttp());
 
     private static HttpClient CreateHttp()
     {

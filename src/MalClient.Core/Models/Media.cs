@@ -38,6 +38,8 @@ public sealed class Anime : MediaBase
     public string? Rating { get; set; }
     public List<NamedItem>? Studios { get; set; }
     public List<AnimeRecommendation>? Recommendations { get; set; }
+    public List<ThemeText>? OpeningThemes { get; set; }
+    public List<ThemeText>? EndingThemes { get; set; }
 }
 
 public sealed class Manga : MediaBase
@@ -95,6 +97,13 @@ public sealed class RelatedManga
     public Manga Node { get; set; } = new();
     public string? RelationType { get; set; }
     public string? RelationTypeFormatted { get; set; }
+}
+
+/// <summary>An opening or ending as MAL writes it; see <see cref="ThemeSong"/>.</summary>
+public sealed class ThemeText
+{
+    /// <summary>e.g. #1: "Yuusha (勇者)" by YOASOBI (eps 1-16)</summary>
+    public string Text { get; set; } = "";
 }
 
 public sealed class AnimeRecommendation

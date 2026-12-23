@@ -356,10 +356,20 @@
                     <StackPanel x:Name="InfoPanel" Spacing="4" />
                 </StackPanel>
 
+                <!-- One text block of links, so they wrap like inline links on a web page -->
+                <StackPanel x:Name="StreamingSection" Spacing="6" Visibility="Collapsed">
+                    <TextBlock FontWeight="SemiBold" Text="Where to watch" />
+                    <TextBlock x:Name="StreamingText" TextWrapping="Wrap" />
+                </StackPanel>
+
                 <StackPanel x:Name="BackgroundSection" Spacing="6">
                     <TextBlock FontWeight="SemiBold" Text="Background" />
                     <TextBlock x:Name="BackgroundText" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
                 </StackPanel>
+
+                <controls:CharactersSection x:Name="Characters" Visibility="Collapsed" />
+
+                <controls:ThemeSongsSection x:Name="ThemeSongs" Visibility="Collapsed" />
 
                 <StackPanel x:Name="RelatedSection" Spacing="6">
                     <TextBlock FontWeight="SemiBold" Text="Related" />
