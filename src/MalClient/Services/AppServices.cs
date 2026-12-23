@@ -10,6 +10,12 @@ public static class AppServices
     /// <summary>Must exactly match the "App Redirect URL" registered at myanimelist.net/apiconfig.</summary>
     public const string RedirectUri = "http://localhost:8765/callback";
 
+    /// <summary>
+    /// The app's own ID at myanimelist.net/apiconfig, shared by everyone who uses it. It isn't a secret: the app is
+    /// registered as a public client, and the ID is visible in the sign-in page's address anyway.
+    /// </summary>
+    private const string DefaultClientId = "68dc83b612b316d58ecd2c80010f8564";
+
     public static string DataFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MalClient");
 
@@ -37,16 +43,12 @@ public static class AppServices
     }
     public static string? UserName { get; set; }
 
-    public static bool IsConfigured => Auth is not null;
-
     public static MalApiClient RequireApi() =>
-        Api ?? throw new InvalidOperationException("No MyAnimeList Client ID is configured.");
+        Api ?? throw new InvalidOperationException("AppServices.Initialize hasn't been called.");
 
     public static void Initialize()
     {
         var clientId = LoadClientId();
-        if (clientId is null) return;
-
         var http = new HttpClient(new ConnectionMonitor.Handler(Connection)) { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("MalClient/0.1");
 
@@ -54,15 +56,15 @@ public static class AppServices
         Api = new MalApiClient(Auth, http) { IncludeAdult = AppSettings.Current.ShowAdultContent };
     }
 
-    /// <summary>MAL_CLIENT_ID environment variable, else ClientId.txt next to the .exe.</summary>
-    private static string? LoadClientId()
+    /// <summary>MAL_CLIENT_ID environment variable, else ClientId.txt next to the .exe, else the app's own ID.</summary>
+    private static string LoadClientId()
     {
         var fromEnv = Environment.GetEnvironmentVariable("MAL_CLIENT_ID");
         if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv.Trim();
 
         var file = Path.Combine(AppContext.BaseDirectory, "ClientId.txt");
-        if (!File.Exists(file)) return null;
+        if (!File.Exists(file)) return DefaultClientId;
         var text = File.ReadAllText(file).Trim();
-        return text.Length > 0 ? text : null;
+        return text.Length > 0 ? text : DefaultClientId;
     }
 }

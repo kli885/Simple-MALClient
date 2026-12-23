@@ -80,16 +80,7 @@ public sealed partial class MainWindow : Window
 
     private async Task StartAsync()
     {
-        if (AppServices.Auth is not { } auth)
-        {
-            ShowLogin(
-                "No MyAnimeList Client ID is set up yet.\n\n" +
-                "Create a file named ClientId.txt next to MalClient.exe containing your Client ID " +
-                "(from myanimelist.net/apiconfig), then restart the app. See the README for details.");
-            SignInButton.Visibility = Visibility.Collapsed;
-            return;
-        }
-
+        var auth = AppServices.Auth!; // set by AppServices.Initialize before this window is created
         auth.LoadSavedTokens();
         if (auth.IsSignedIn)
             await ShowShellAsync();

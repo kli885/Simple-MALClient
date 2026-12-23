@@ -35,7 +35,8 @@
     <Watch Include="**\*.xaml" Exclude="$(DefaultItemExcludes)" />
   </ItemGroup>
 
-  <!-- Your MyAnimeList Client ID lives in ClientId.txt (git-ignored); it's copied next to the .exe. -->
+  <!-- Optional: a ClientId.txt (git-ignored) with your own MyAnimeList Client ID replaces the built-in one.
+       It's copied next to the .exe. -->
   <ItemGroup>
     <None Include="ClientId.txt" Condition="Exists('ClientId.txt')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
