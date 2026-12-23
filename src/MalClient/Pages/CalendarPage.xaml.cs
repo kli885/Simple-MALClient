@@ -789,7 +789,7 @@ public sealed partial class CalendarPage : Page, IRefreshable
     private static IEnumerable<ToggleButton> Chips(Panel panel) =>
         panel.Children.SelectMany(child => child switch
         {
-            ToggleButton chip => [chip],
+            ToggleButton chip => new[] { chip },
             Panel inner => Chips(inner),
             _ => [],
         });

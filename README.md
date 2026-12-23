@@ -1,7 +1,7 @@
 # MAL Client
 
 An unofficial Windows desktop client for [MyAnimeList](https://myanimelist.net), inspired by
-[Drutol's MALClient](https://github.com/Drutol/MALClient). Built with WinUI 3 on .NET 8 and the
+[Drutol's MALClient](https://github.com/Drutol/MALClient). Built with WinUI 3 on .NET 10 and the
 official MyAnimeList API v2. Not affiliated with MyAnimeList.
 
 ## Features
@@ -22,7 +22,7 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
    - **Commercial / Non-Commercial:** Non-Commercial
 2. Put the **Client ID** (not a secret) in `src/MalClient/ClientId.txt`. That file is git-ignored and copied next to
    the .exe at build time. Alternatively, set a `MAL_CLIENT_ID` environment variable.
-3. Build and run (needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)):
+3. Build and run (needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)):
 
    ```
    dotnet run --project src/MalClient
@@ -34,7 +34,7 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
    dotnet watch --no-hot-reload --project src/MalClient
    ```
 
-   Or open `MalClient.sln` in Visual Studio 2022 with the "Windows application development" workload.
+   Or open `MalClient.sln` in Visual Studio 2026 with the "Windows application development" workload.
 
 Sign-in happens in your browser on MyAnimeList's own page; the app never sees your password. Tokens are stored
 encrypted for your Windows user in `%LOCALAPPDATA%\MalClient`. Copies of your lists and the pages you open are kept in
