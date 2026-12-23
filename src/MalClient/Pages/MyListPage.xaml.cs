@@ -5,7 +5,10 @@ using MalClient.Services;
 using MalClient.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.System;
 
 namespace MalClient.Pages;
 
@@ -28,6 +31,7 @@ public sealed partial class MyListPage : Page, IRefreshable
 
     private MediaKind _kind;
     private ViewState _state = States[MediaKind.Anime];
+    private string[] _searchWords = []; // empty = not searching
     private bool _loading;
     private bool _buildingTabs;
     private DateTime _lastLoadStarted;
@@ -103,7 +107,6 @@ public sealed partial class MyListPage : Page, IRefreshable
         _loading = true;
         _lastLoadStarted = DateTime.Now;
         LoadingRing.IsActive = !AppServices.Store.IsListLoaded(_kind);
-        EmptyText.Visibility = Visibility.Collapsed;
         UpdateHeader();
         try
         {
@@ -125,6 +128,13 @@ public sealed partial class MyListPage : Page, IRefreshable
     private void ApplyFilter(bool keepPlace = false)
     {
         var items = AppServices.Store.ListItems(_kind);
+        var matchesInAllTabs = 0;
+        if (_searchWords.Length > 0)
+        {
+            var matches = items.Where(i => i.MatchesSearch(_searchWords)).ToList();
+            matchesInAllTabs = matches.Count;
+            items = matches;
+        }
         if (_state.Tab != "all") items = items.Where(i => i.MyStatus == _state.Tab);
 
         items = _state.Sort switch
@@ -145,8 +155,70 @@ public sealed partial class MyListPage : Page, IRefreshable
 
         UpdateHeader();
 
-        EmptyText.Text = AppServices.Store.IsListLoaded(_kind) ? "Nothing here yet." : "";
-        EmptyText.Visibility = Ui.VisibleIf(_shown.Count == 0 && !_loading);
+        var isLoaded = AppServices.Store.IsListLoaded(_kind);
+        EmptyText.Text = !isLoaded ? ""
+            : _searchWords.Length == 0 ? "Nothing here yet."
+            : _state.Tab == "all" ? $"Nothing on your list matches “{SearchBox.Text.Trim()}”."
+            : $"Nothing in {Tabs.SelectedItem?.Text} matches “{SearchBox.Text.Trim()}”.";
+        // Only reached with an empty tab, so any matches are all in the other tabs.
+        SearchAllButton.Content = matchesInAllTabs == 1 ? "Show 1 match in another tab" : $"Show {matchesInAllTabs} matches in other tabs";
+        SearchAllButton.Visibility = Ui.VisibleIf(isLoaded && matchesInAllTabs > 0);
+        EmptyPanel.Visibility = Ui.VisibleIf(_shown.Count == 0);
+    }
+
+    // ---- Search ----
+
+    private void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        var words = TitleSearch.Words(sender.Text);
+        if (words.Length == 0 && _searchWords.Length == 0) return;
+        _searchWords = words;
+        ApplyFilter(keepPlace: true); // so cards that still match stay put instead of reloading
+        if (_shown.Count > 0) MediaGrid.ScrollIntoView(_shown[0]);
+    }
+
+    /// <summary>Ctrl+F: go to the search box, with what's in it selected so typing replaces it.</summary>
+    private void SearchShortcut_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        SearchBox.Focus(FocusState.Keyboard);
+        FindTextBox(SearchBox)?.SelectAll();
+    }
+
+    /// <summary>Esc clears the search; with nothing to clear, it goes back to the cards.</summary>
+    private void SearchBox_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Escape) return;
+        e.Handled = true;
+        if (SearchBox.Text.Length > 0) SearchBox.Text = "";
+        else MediaGrid.Focus(FocusState.Programmatic);
+    }
+
+    private void SearchAll_Click(object sender, RoutedEventArgs e) =>
+        Tabs.SelectedItem = Tabs.Items.First(i => (string)i.Tag == "all");
+
+    /// <summary>The text box inside an AutoSuggestBox, which has no SelectAll of its own.</summary>
+    private static TextBox? FindTextBox(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if ((child as TextBox ?? FindTextBox(child)) is { } found) return found;
+        }
+        return null;
+    }
+
+    /// <summary>Below this width the title, "Last updated" and the search box don't fit on one row.</summary>
+    private const double OneRowWidth = 820;
+
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < OneRowWidth;
+        Grid.SetRow(SearchBox, narrow ? 1 : 0);
+        Grid.SetColumn(SearchBox, narrow ? 0 : 1);
+        Grid.SetColumnSpan(SearchBox, narrow ? 2 : 1);
+        SearchBox.Width = narrow ? double.NaN : 240; // NaN = auto, so it fills the row
+        SearchBox.Margin = new Thickness(0, narrow ? 8 : 0, 0, 0);
     }
 
     public void UpdateHeader()

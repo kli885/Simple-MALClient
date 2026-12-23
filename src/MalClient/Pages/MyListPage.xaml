@@ -3,7 +3,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MalClient.Controls"
-    xmlns:vm="using:MalClient.ViewModels">
+    xmlns:vm="using:MalClient.ViewModels"
+    SizeChanged="Page_SizeChanged">
 
     <Page.Resources>
         <DataTemplate x:Key="CardTemplate" x:DataType="vm:MediaItem">
@@ -19,20 +20,57 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="24,14,24,0" Orientation="Horizontal" Spacing="16">
-            <TextBlock x:Name="HeaderText" Style="{StaticResource SubtitleTextBlockStyle}" />
-            <TextBlock
-                x:Name="UpdatedText"
-                VerticalAlignment="Bottom"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
+        <Grid Margin="24,12,24,0" ColumnSpacing="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" MinHeight="32" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid VerticalAlignment="Center" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="HeaderText" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <TextBlock
+                    x:Name="UpdatedText"
+                    Grid.Column="1"
+                    VerticalAlignment="Bottom"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextTrimming="CharacterEllipsis" />
+            </Grid>
+            <!-- Beside the title, or on its own row when the page is narrow (see Page_SizeChanged) -->
+            <AutoSuggestBox
+                x:Name="SearchBox"
+                Grid.Column="1"
+                Width="240"
+                KeyboardAcceleratorPlacementMode="Hidden"
+                PlaceholderText="Search (Ctrl+F)"
+                PreviewKeyDown="SearchBox_PreviewKeyDown"
+                QueryIcon="Find"
+                TextChanged="SearchBox_TextChanged">
+                <AutoSuggestBox.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F" Invoked="SearchShortcut_Invoked" Modifiers="Control" />
+                </AutoSuggestBox.KeyboardAccelerators>
+            </AutoSuggestBox>
+        </Grid>
 
         <Grid Grid.Row="1" Margin="16,4,24,0" ColumnSpacing="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <DropDownButton VerticalAlignment="Center" Background="Transparent" BorderBrush="Transparent" ToolTipService.ToolTip="Sort">
+            <!-- TabIndex: opening the page focuses its first control, which shouldn't be the search box above -->
+            <DropDownButton
+                x:Name="SortButton"
+                VerticalAlignment="Center"
+                Background="Transparent"
+                BorderBrush="Transparent"
+                TabIndex="1"
+                ToolTipService.ToolTip="Sort">
                 <FontIcon FontSize="16" Glyph="&#xE8CB;" />
                 <DropDownButton.Flyout>
                     <MenuFlyout x:Name="SortMenu" Placement="BottomEdgeAlignedLeft">
@@ -75,13 +113,21 @@
         </GridView>
 
         <ProgressRing x:Name="LoadingRing" Grid.Row="2" IsActive="False" />
-        <TextBlock
-            x:Name="EmptyText"
+        <StackPanel
+            x:Name="EmptyPanel"
             Grid.Row="2"
+            Margin="24,0"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            Visibility="Collapsed" />
+            Spacing="4"
+            Visibility="Collapsed">
+            <TextBlock
+                x:Name="EmptyText"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextAlignment="Center"
+                TextWrapping="Wrap" />
+            <HyperlinkButton x:Name="SearchAllButton" HorizontalAlignment="Center" Click="SearchAll_Click" />
+        </StackPanel>
 
         <CommandBar Grid.Row="3" HorizontalAlignment="Right" DefaultLabelPosition="Right">
             <AppBarButton Click="Random_Click" Label="Random">

@@ -6,7 +6,7 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
 
 ## Features
 
-- Your anime and manga lists as poster grids, with status tabs and sorting
+- Your anime and manga lists as poster grids, with status tabs, sorting and search (Ctrl+F)
 - Resizable details panel: synopsis, stats, related anime/manga and recommendations, plus editing your status,
   episodes or chapters/volumes, score and rewatching/rereading
 - Quick actions on each card: +1 episode/chapter, change status

@@ -15,6 +15,9 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
 
     public string Title { get; private set; } = "";
     public string? EnglishTitle { get; private set; }
+    public string? JapaneseTitle { get; private set; }
+    /// <summary>Other names and abbreviations, e.g. "AoT".</summary>
+    public IReadOnlyList<string> Synonyms { get; private set; } = [];
     public Uri? ImageUri { get; private set; }
     public string? MediaType { get; private set; }
     public double Mean { get; private set; }
@@ -65,6 +68,19 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
     public string BadgeLine3 => IsOnList ? (MyScore > 0 ? MyScore.ToString() : "N/A") : "";
     public bool HasBadge => IsOnList || Mean > 0;
 
+    private string[]? _searchTitles; // worked out on the first search, then kept until the titles change
+
+    /// <summary>True if any one of its titles contains all of these words (from TitleSearch.Words).</summary>
+    public bool MatchesSearch(string[] words)
+    {
+        _searchTitles ??= new[] { Title, EnglishTitle, JapaneseTitle }.Concat(Synonyms)
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => TitleSearch.Simplify(t!))
+            .Distinct()
+            .ToArray();
+        return _searchTitles.Any(title => TitleSearch.Matches(title, words));
+    }
+
     /// <summary>Copies whatever fields this response included; absent fields keep their old values.</summary>
     public void ApplyAnime(Anime anime)
     {
@@ -88,7 +104,14 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
     private void ApplyCommon(MediaBase media)
     {
         if (!string.IsNullOrEmpty(media.Title)) Title = media.Title;
-        if (media.AlternativeTitles is { } alt) EnglishTitle = string.IsNullOrWhiteSpace(alt.En) ? null : alt.En;
+        if (media.AlternativeTitles is { } alt)
+        {
+            EnglishTitle = string.IsNullOrWhiteSpace(alt.En) ? null : alt.En;
+            // AniList's schedule and copies saved by older versions don't include these.
+            if (alt.Ja is not null) JapaneseTitle = alt.Ja;
+            if (alt.Synonyms is not null) Synonyms = alt.Synonyms;
+        }
+        _searchTitles = null;
         var picture = media.MainPicture?.Large ?? media.MainPicture?.Medium;
         if (picture is not null) ImageUri = new Uri(picture);
         if (media.MediaType is not null) MediaType = media.MediaType;
@@ -147,7 +170,7 @@ public sealed class MediaItem(MediaKind kind, int id) : Bindable
     {
         media.Id = Id;
         media.Title = Title;
-        media.AlternativeTitles = new AlternativeTitles { En = EnglishTitle };
+        media.AlternativeTitles = new AlternativeTitles { En = EnglishTitle, Ja = JapaneseTitle, Synonyms = [.. Synonyms] };
         media.MainPicture = ImageUri is null ? null : new Picture { Large = ImageUri.OriginalString };
         media.MediaType = MediaType;
         media.Mean = Mean;
