@@ -46,6 +46,8 @@ public sealed partial class MainWindow : Window
             else if (props.IsXButton2Pressed) e.Handled = DetailsHistory(back: false);
         }), handledEventsToo: true);
 
+        // Otherwise WinUI shows "Alt+Left" as a tooltip for the whole window.
+        root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         AddAccelerator(root, VirtualKey.Left, VirtualKeyModifiers.Menu, back: true);
         AddAccelerator(root, VirtualKey.Right, VirtualKeyModifiers.Menu, back: false);
         AddAccelerator(root, VirtualKey.GoBack, VirtualKeyModifiers.None, back: true);       // keyboards with a Back key
