@@ -1,0 +1,90 @@
+<Page
+    x:Class="SimpleMALClient.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel MaxWidth="700" Margin="24,14,24,24" HorizontalAlignment="Center" Spacing="16">
+        <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Settings" />
+
+        <Border
+            Padding="16"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="MyAnimeList account" />
+                    <TextBlock x:Name="AccountText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center" Click="SignOut_Click" Content="Sign out" />
+            </Grid>
+        </Border>
+
+        <Border
+            Padding="16"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Show adult (18+) content" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Include anime rated Rx (hentai) in search, seasonal, top anime and the calendar. Your own list always shows everything on it."
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleSwitch
+                    x:Name="AdultSwitch"
+                    Grid.Column="1"
+                    MinWidth="0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Show adult (18+) content"
+                    OffContent="Off"
+                    OnContent="On"
+                    Toggled="AdultSwitch_Toggled" />
+            </Grid>
+        </Border>
+
+        <Border
+            Padding="16"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Saved data" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="Copies of your lists, pages you've opened and posters, kept on this PC so they show up faster and work offline. Posters that aren't on your lists are deleted once you haven't seen them for 14 days. Clearing doesn't change anything on MyAnimeList; your lists' posters are saved again the next time you start the app."
+                        TextWrapping="Wrap" />
+                    <TextBlock x:Name="CacheSizeText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center" Click="ClearCache_Click" Content="Clear cache" />
+            </Grid>
+        </Border>
+
+        <StackPanel Spacing="4">
+            <TextBlock FontWeight="SemiBold" Text="About" />
+            <TextBlock x:Name="VersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="An unofficial MyAnimeList client. Not affiliated with MyAnimeList. Data comes from the official MyAnimeList API; the calendar's airing schedule and the streaming links come from AniList, the videos and audio of openings and endings from AnimeThemes, and the characters and voice actors from Tenrai."
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</Page>

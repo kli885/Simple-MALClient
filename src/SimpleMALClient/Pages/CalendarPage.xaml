@@ -1,0 +1,251 @@
+<Page
+    x:Class="SimpleMALClient.Pages.CalendarPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SimpleMALClient.Controls">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Margin="24,14,24,12" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="2">
+                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="Calendar" />
+                <!-- One paragraph (Run is like an HTML span), so the date wraps with the rest when it's narrow -->
+                <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap">
+                    <Run x:Name="SubtitleText" />
+                    <Run x:Name="UpdatedText" />
+                </TextBlock>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal" Spacing="12">
+                <!-- Week navigation: previous, which week is shown (click to come back to this week), next -->
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button
+                        AutomationProperties.Name="Previous week"
+                        Click="PreviousWeek_Click"
+                        ToolTipService.ToolTip="Previous week">
+                        <FontIcon FontSize="14" Glyph="&#xE76B;" />
+                    </Button>
+                    <Button
+                        x:Name="ThisWeekButton"
+                        MinWidth="120"
+                        AutomationProperties.Name="Back to this week"
+                        Click="ThisWeek_Click"
+                        ToolTipService.ToolTip="Back to this week">
+                        <TextBlock x:Name="WeekLabel" Text="This week" />
+                    </Button>
+                    <Button
+                        AutomationProperties.Name="Next week"
+                        Click="NextWeek_Click"
+                        ToolTipService.ToolTip="Next week">
+                        <FontIcon FontSize="14" Glyph="&#xE76C;" />
+                    </Button>
+                </StackPanel>
+
+                <!-- Sort / week / filter options, laid out like animeschedule.net's settings panel -->
+                <Button
+                    AutomationProperties.Name="Filters"
+                    ToolTipService.ToolTip="Sort, week and filter options">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="14" Glyph="&#xE71C;" />
+                        <TextBlock x:Name="FiltersButtonText" Text="Filters" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <Flyout.FlyoutPresenterStyle>
+                                <!-- Flyouts are capped at 456px wide by default -->
+                                <Style TargetType="FlyoutPresenter" BasedOn="{StaticResource DefaultFlyoutPresenterStyle}">
+                                    <Setter Property="MaxWidth" Value="1000" />
+                                    <Setter Property="Padding" Value="20,16,20,16" />
+                                </Style>
+                            </Flyout.FlyoutPresenterStyle>
+
+                            <Grid ColumnSpacing="48" RowSpacing="20">
+                                <Grid.Resources>
+                                    <!-- Every ToggleButton in here is a pill-shaped "chip". Selected chips use
+                                         animeschedule.net's blue (the same blue as today's header) instead of the
+                                         Windows accent colour. These keys override colours inside the ToggleButton's
+                                         template, like CSS custom properties. -->
+                                    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#FF2F6FC4" />
+                                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#FF3A7BD0" />
+                                    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#FF285FA8" />
+                                    <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="White" />
+                                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="White" />
+                                    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="White" />
+                                    <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#FF2F6FC4" />
+                                    <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#FF3A7BD0" />
+                                    <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#FF285FA8" />
+                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+                                        <Setter Property="CornerRadius" Value="14" />
+                                        <Setter Property="Padding" Value="12,4,12,5" />
+                                        <Setter Property="FontSize" Value="13" />
+                                    </Style>
+                                    <Style x:Key="PanelTitle" TargetType="TextBlock">
+                                        <Setter Property="FontSize" Value="18" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="Foreground" Value="#FF5B9BE6" />
+                                    </Style>
+                                    <Style x:Key="ChipHeader" TargetType="TextBlock">
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter Property="Margin" Value="0,10,0,2" />
+                                    </Style>
+                                </Grid.Resources>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Spacing="6">
+                                    <TextBlock Style="{StaticResource PanelTitle}" Text="Settings" />
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Sort by" />
+                                    <StackPanel x:Name="SortChips" Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Popularity" Tag="popularity" />
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Air time" Tag="time" />
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="A–Z" Tag="title" />
+                                    </StackPanel>
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Week starts on" />
+                                    <StackPanel x:Name="WeekChips" Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Monday" Tag="monday" />
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Sunday" Tag="sunday" />
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Today" Tag="today" />
+                                    </StackPanel>
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Time format" />
+                                    <StackPanel x:Name="ClockChips" Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="12-hour" Tag="12" />
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="24-hour" Tag="24" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel x:Name="FilterSection" Grid.Column="1" Spacing="6">
+                                    <TextBlock Style="{StaticResource PanelTitle}" Text="Filters" />
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Type" />
+                                    <StackPanel x:Name="ModeChips" Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Include" Tag="include" />
+                                        <ToggleButton Checked="SingleChip_Toggled" Unchecked="SingleChip_Toggled" Content="Exclude" Tag="exclude" />
+                                    </StackPanel>
+                                    <TextBlock
+                                        x:Name="ModeHint"
+                                        FontSize="12"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Anime list" />
+                                    <StackPanel x:Name="StatusChips" Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Watching" Tag="watching" />
+                                            <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Plan to watch" Tag="plan_to_watch" />
+                                            <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Completed" Tag="completed" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="On hold" Tag="on_hold" />
+                                            <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Dropped" Tag="dropped" />
+                                            <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Not on my list" Tag="none" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Media type" />
+                                    <StackPanel x:Name="TypeChips" Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="TV" Tag="tv" />
+                                        <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="TV Short" Tag="tv_short" />
+                                        <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="ONA" Tag="ona" />
+                                        <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="OVA" Tag="ova" />
+                                        <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Special" Tag="special" />
+                                        <ToggleButton Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled" Content="Movie" Tag="movie" />
+                                    </StackPanel>
+
+                                    <!-- Filled in from the services in this week's AniList schedule, 4 to a row -->
+                                    <TextBlock x:Name="StreamHeader" Style="{StaticResource ChipHeader}" Text="Streaming services" />
+                                    <StackPanel x:Name="StreamChips" Spacing="6" />
+
+                                    <TextBlock Style="{StaticResource ChipHeader}" Text="Miscellaneous" />
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ToggleButton
+                                                x:Name="AlwaysShowListChip"
+                                                Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled"
+                                                Content="Anime on my list always visible" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ToggleButton
+                                                x:Name="HideChineseChip"
+                                                Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled"
+                                                Content="Hide Chinese animation" />
+                                            <!-- Only shown when Settings > "Show adult (18+) content" is on -->
+                                            <ToggleButton
+                                                x:Name="ShowAdultChip"
+                                                Checked="MultiChip_Toggled" Unchecked="MultiChip_Toggled"
+                                                Content="Show 18+" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel
+                                    Grid.Row="1"
+                                    Grid.ColumnSpan="2"
+                                    Orientation="Horizontal"
+                                    Spacing="8">
+                                    <Button Click="ClearFilters_Click" Content="Clear filters" />
+                                    <Button Click="ResetFilters_Click" Content="Reset all" />
+                                </StackPanel>
+                            </Grid>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer
+            x:Name="Scroller"
+            Grid.Row="1"
+            Padding="16,0,16,16"
+            HorizontalScrollBarVisibility="Auto"
+            HorizontalScrollMode="Auto"
+            SizeChanged="Scroller_SizeChanged">
+            <!-- Width is set in code to the visible width, so the seven days share it (see Scroller_SizeChanged) -->
+            <StackPanel x:Name="ContentPanel" HorizontalAlignment="Left" Spacing="24">
+                <Grid x:Name="DaysGrid" ColumnSpacing="2" />
+
+                <!-- Airing shows MAL has no broadcast day/time for (mostly streaming ONAs) -->
+                <StackPanel x:Name="UnscheduledSection" Spacing="8" Visibility="Collapsed">
+                    <StackPanel Margin="4,0,0,0" Spacing="2">
+                        <TextBlock x:Name="UnscheduledHeader" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock
+                            x:Name="UnscheduledNote"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <controls:MediaStrip x:Name="UnscheduledStrip" ItemInvoked="UnscheduledStrip_ItemInvoked" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ProgressRing x:Name="LoadingRing" Grid.Row="1" IsActive="False" />
+        <TextBlock
+            x:Name="EmptyText"
+            Grid.Row="1"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Visibility="Collapsed" />
+
+        <CommandBar Grid.Row="2" HorizontalAlignment="Right" DefaultLabelPosition="Right">
+            <AppBarButton x:Name="RefreshButton" Click="Refresh_Click" Icon="Refresh" Label="Refresh" />
+        </CommandBar>
+    </Grid>
+</Page>
