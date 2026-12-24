@@ -41,6 +41,10 @@ Windows may say it "protected your PC", because the app isn't signed with a paid
 | --- | --- |
 | ![Details of an anime, with your status, episodes and score](docs/screenshots/details.jpg) | ![A week of airing anime, one column per day](docs/screenshots/calendar.jpg) |
 
+## Support
+
+Simple MALClient is free. If you enjoy using it, you can leave a tip on [Ko-fi](https://ko-fi.com/plutomonkey).
+
 ## Build it yourself
 
 Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0):
