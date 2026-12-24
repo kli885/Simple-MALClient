@@ -14,11 +14,9 @@ Windows 10 (version 1809 or later) or Windows 11, and nothing else installed.
 - **Installer** (`SimpleMALClient-Setup.exe`): asks where to install and adds the app to the Start menu, just for you, so
   it doesn't need an administrator. Your sign-in and settings are kept in `%LOCALAPPDATA%\SimpleMALClient`. Uninstalling
   leaves that folder; delete it too if you want everything gone.
-- **Portable** (`SimpleMALClient-Portable.zip`): unzip it anywhere, such as a USB drive, and run `Simple MALClient.exe`.
+- **Portable** (`SimpleMALClient-Portable.zip`): unzip it anywhere, and run `Simple MALClient.exe`.
   Keep the files together. Your sign-in and settings are kept in its `data` folder. On another PC, you sign in once
   there too, because a sign-in only works on the PC it was made on.
-
-Both download new versions by themselves and install them when you restart the app.
 
 Windows may say it "protected your PC", because the app isn't signed with a paid certificate. Choose **More info**, then
 **Run anyway**.
