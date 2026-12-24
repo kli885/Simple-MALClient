@@ -47,5 +47,8 @@ public sealed partial class SettingsPage : Page
         if (!cleared) CacheSizeText.Text += " Some files were in use; try again.";
     }
 
+    private async void Kofi_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(new Uri("https://ko-fi.com/plutomonkey"));
+
     private void SignOut_Click(object sender, RoutedEventArgs e) => MainWindow.Instance.SignOut();
 }
