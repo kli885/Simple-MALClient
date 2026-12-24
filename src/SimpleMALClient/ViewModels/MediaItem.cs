@@ -7,7 +7,7 @@ namespace SimpleMALClient.ViewModels;
 /// One anime or manga as shown in the UI. There is a single instance per (kind, id) (see MediaStore),
 /// shared by every page, so an edit in the details panel updates every card showing that title.
 /// </summary>
-public sealed class MediaItem(MediaKind kind, int id) : Bindable
+public sealed partial class MediaItem(MediaKind kind, int id) : Bindable
 {
     public MediaKind Kind { get; } = kind;
     public int Id { get; } = id;

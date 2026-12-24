@@ -1,6 +1,7 @@
 using SimpleMALClient.Core.Api;
 using SimpleMALClient.Core.Auth;
 using SimpleMALClient.Core.Caching;
+using Velopack.Locators;
 
 namespace SimpleMALClient.Services;
 
@@ -16,18 +17,33 @@ public static class AppServices
     /// </summary>
     private const string DefaultClientId = "68dc83b612b316d58ecd2c80010f8564";
 
-    public static string DataFolder { get; } =
+    /// <summary>The folder next to the portable app's .exe, or null if this isn't the portable app.</summary>
+    private static readonly string? PortableFolder =
+        VelopackLocator.Current is { IsPortable: true, RootAppDir: { } folder } ? Path.Combine(folder, "data") : null;
+
+    /// <summary>
+    /// Settings, sign-in and saved copies: %LOCALAPPDATA%\SimpleMALClient, or "data" next to the portable app's .exe.
+    /// </summary>
+    public static string DataFolder { get; } = PortableFolder ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SimpleMALClient");
+
+    /// <remarks>
+    /// The sign-in is encrypted for one Windows user on one PC. The portable app may move between PCs, so it keeps a
+    /// file for each instead of asking people to sign in again every time they switch.
+    /// </remarks>
+    private static string TokenFile => PortableFolder is null
+        ? "token.dat"
+        : $"token-{Environment.MachineName}-{Environment.UserName}.dat";
 
     public static AuthService? Auth { get; private set; }
     public static MalApiClient? Api { get; private set; }
     public static MediaStore Store { get; } = new();
     public static ConnectionMonitor Connection { get; } = new();
 
-    /// <summary>Saved copies of downloads, in %LOCALAPPDATA%\SimpleMALClient\cache. Safe to delete at any time.</summary>
+    /// <summary>Saved copies of downloads, in DataFolder\cache. Safe to delete at any time.</summary>
     public static DiskCache Cache { get; } = new(Path.Combine(DataFolder, "cache"));
 
-    /// <summary>Saved posters, in %LOCALAPPDATA%\SimpleMALClient\posters. Safe to delete at any time.</summary>
+    /// <summary>Saved posters, in DataFolder\posters. Safe to delete at any time.</summary>
     public static PosterCache Posters { get; } = new(Path.Combine(DataFolder, "posters"), CreateHttp());
 
     public static ListPosterSaver ListPosters { get; } = new(Store);
@@ -57,7 +73,7 @@ public static class AppServices
         var http = new HttpClient(new ConnectionMonitor.Handler(Connection)) { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("SimpleMALClient/0.1");
 
-        Auth = new AuthService(clientId, RedirectUri, new TokenStore(Path.Combine(DataFolder, "token.dat")), http);
+        Auth = new AuthService(clientId, RedirectUri, new TokenStore(Path.Combine(DataFolder, TokenFile)), http);
         Api = new MalApiClient(Auth, http) { IncludeAdult = AppSettings.Current.ShowAdultContent };
     }
 

@@ -22,13 +22,39 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>0.1.0</Version>
+    <!-- Program.cs has the app's own Main -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
+
+  <!-- Trimming: publish.ps1 leaves out the .NET and Windows code the app never uses, which halves its size.
+       It can't see code that's only looked up by name while the app runs, so: -->
+  <PropertyGroup>
+    <PublishTrimmed>true</PublishTrimmed>
+    <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+    <!-- Reading and writing JSON looks up our classes by name. That's fine, because all our code is kept (below). -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <NoWarn>$(NoWarn);IL2026</NoWarn>
+    <!-- Prepares the classes we hand to WinUI, such as the items of a list, at build time. They must be marked
+         "partial" for that. Without it only the published app crashes, so make it an error in every build. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CsWinRTAotOptimizerEnabled>true</CsWinRTAotOptimizerEnabled>
+    <CsWinRTAotWarningLevel>2</CsWinRTAotWarningLevel>
+    <WarningsAsErrors>$(WarningsAsErrors);CsWinRT1028</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <TrimmerRootAssembly Include="SimpleMALClient" />
+    <TrimmerRootAssembly Include="SimpleMALClient.Core" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- Just the WinUI part of the Windows App SDK. The full Microsoft.WindowsAppSDK package also adds its AI,
          machine learning and widget libraries, which the app doesn't use (about 60 MB). -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <!-- Makes the installer and installs updates. Keep vpk in .config/dotnet-tools.json at the same version. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- Makes the setup window (installer.iss). Only publish.ps1 uses it; it isn't part of the app. -->
+    <PackageDownload Include="Tools.InnoSetup" Version="[6.7.3]" />
   </ItemGroup>
 
   <ItemGroup>
@@ -47,9 +73,9 @@
   </ItemGroup>
 
   <!-- Optional: a ClientId.txt (git-ignored) with your own MyAnimeList Client ID replaces the built-in one.
-       It's copied next to the .exe. -->
+       It's copied next to the .exe, but never into a release. -->
   <ItemGroup>
-    <None Include="ClientId.txt" Condition="Exists('ClientId.txt')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="ClientId.txt" Condition="Exists('ClientId.txt')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
 </Project>

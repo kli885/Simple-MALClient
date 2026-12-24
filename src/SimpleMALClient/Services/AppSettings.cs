@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace SimpleMALClient.Services;
 
-/// <summary>Small user preferences saved to %LOCALAPPDATA%\SimpleMALClient\settings.json.</summary>
+/// <summary>Small user preferences saved to settings.json in AppServices.DataFolder.</summary>
 public sealed class AppSettings
 {
     private static readonly string FilePath = Path.Combine(AppServices.DataFolder, "settings.json");

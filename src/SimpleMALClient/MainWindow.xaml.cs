@@ -8,6 +8,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Velopack;
 using Windows.System;
 
 namespace SimpleMALClient;
@@ -20,8 +21,8 @@ public sealed partial class MainWindow : Window
 
     public MainWindow()
     {
-        Instance = this;
         InitializeComponent();
+        Instance = this; // only now: App shows errors in this window, which needs its controls
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 950));
         Details.CloseRequested += (_, _) => CloseDetails();
@@ -41,6 +42,7 @@ public sealed partial class MainWindow : Window
             if (!AppServices.Connection.IsReachable) await ReconnectAsync();
         }, null);
         _ = StartAsync();
+        _ = CheckForUpdateAsync();
     }
 
     /// <summary>Mouse buttons 4/5 and Alt+Left/Right go back and forward through the details panel's history.</summary>
@@ -324,6 +326,31 @@ public sealed partial class MainWindow : Window
         {
             _reconnecting = false;
             RetryButton.IsEnabled = true;
+        }
+    }
+
+    // ---- Updates ----
+
+    private VelopackAsset? _update;
+
+    private async Task CheckForUpdateAsync()
+    {
+        _update = await Updater.DownloadAsync();
+        if (_update is null) return;
+        UpdateBar.Title = $"Version {_update.Version} is ready";
+        UpdateBar.IsOpen = true;
+    }
+
+    private void Update_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Updater.InstallAfterClosing(_update!);
+            Close();
+        }
+        catch (Exception ex)
+        {
+            HandleError(ex, "Couldn't install the update");
         }
     }
 

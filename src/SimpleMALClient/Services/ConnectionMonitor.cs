@@ -6,7 +6,7 @@ namespace SimpleMALClient.Services;
 /// Keeps track of whether MyAnimeList can be reached, by watching how the app's own requests to it go
 /// (it never sends any itself) and whether Windows has a network connection at all.
 /// </summary>
-public sealed class ConnectionMonitor
+public sealed partial class ConnectionMonitor
 {
     public bool IsReachable { get; private set; } = true;
 
@@ -53,7 +53,7 @@ public sealed class ConnectionMonitor
         e is HttpRequestException { StatusCode: null } or TaskCanceledException { InnerException: TimeoutException };
 
     /// <summary>Sits inside the HttpClient used for MyAnimeList and reports how each request went.</summary>
-    public sealed class Handler(ConnectionMonitor monitor) : DelegatingHandler(new HttpClientHandler())
+    public sealed partial class Handler(ConnectionMonitor monitor) : DelegatingHandler(new HttpClientHandler())
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {

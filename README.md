@@ -8,14 +8,20 @@ official MyAnimeList API v2. Not affiliated with MyAnimeList.
 
 ## Download
 
-1. Get `SimpleMALClient-v…-win-x64.zip` from the [latest release](https://github.com/kli885/Simple-MALClient/releases/latest).
-   It needs 64-bit Windows 10 (version 1809 or later) or Windows 11, and nothing else installed.
-2. Unzip it anywhere you like and run `SimpleMALClient.exe` in the folder.
-3. Windows may say it "protected your PC", because the app isn't signed with a paid certificate. Choose **More info**,
-   then **Run anyway**.
+Get one of these from the [latest release](https://github.com/kli885/Simple-MALClient/releases/latest). Both need 64-bit
+Windows 10 (version 1809 or later) or Windows 11, and nothing else installed.
 
-To update, replace the folder with the new one; you stay signed in. To remove the app, delete the folder and
-`%LOCALAPPDATA%\SimpleMALClient`.
+- **Installer** (`SimpleMALClient-Setup.exe`): asks where to install and adds the app to the Start menu, just for you, so
+  it doesn't need an administrator. Your sign-in and settings are kept in `%LOCALAPPDATA%\SimpleMALClient`. Uninstalling
+  leaves that folder; delete it too if you want everything gone.
+- **Portable** (`SimpleMALClient-Portable.zip`): unzip it anywhere, such as a USB drive, and run `Simple MALClient.exe`.
+  Keep the files together. Your sign-in and settings are kept in its `data` folder. On another PC, you sign in once
+  there too, because a sign-in only works on the PC it was made on.
+
+Both download new versions by themselves and install them when you restart the app.
+
+Windows may say it "protected your PC", because the app isn't signed with a paid certificate. Choose **More info**, then
+**Run anyway**.
 
 ## Features
 
@@ -53,13 +59,19 @@ dotnet watch --no-hot-reload --project src/SimpleMALClient
 
 Or open `SimpleMALClient.sln` in Visual Studio 2026 with the "Windows application development" workload.
 
-Sign-in happens in your browser on MyAnimeList's own page; the app never sees your password. Tokens are stored
-encrypted for your Windows user in `%LOCALAPPDATA%\SimpleMALClient`. Copies of your lists and the pages you open are kept in
-its `cache` folder, and posters in its `posters` folder, so they load faster and work offline. Posters that aren't on
-your lists are deleted once you haven't seen them for 14 days. Clear it all in Settings, or by signing out. Unexpected
-errors are logged to `%LOCALAPPDATA%\SimpleMALClient\crash.log`.
+Sign-in happens in your browser on MyAnimeList's own page; the app never sees your password. Tokens are stored encrypted
+for your Windows user in `%LOCALAPPDATA%\SimpleMALClient` (`data` in the portable version). Copies of your lists and the
+pages you open are kept in its `cache` folder, and posters in its `posters` folder, so they load faster and work
+offline. Posters that aren't on your lists are deleted once you haven't seen them for 14 days. Clear it all in Settings,
+or by signing out. Unexpected errors are logged to `crash.log` in the same place.
 
-To make the zip for a release, run `pwsh publish.ps1`. It ends up in `artifacts`.
+### Making a release
+
+1. Raise `<Version>` in `src/SimpleMALClient/SimpleMALClient.csproj`, then commit and push.
+2. Run `pwsh publish.ps1`.
+3. Install the result and look at every page. Unused code is left out of it, so it can break where `dotnet run` doesn't.
+4. On GitHub, make a release with the tag `v` + that version (like `v0.2.0`) and upload everything in
+   `artifacts/v<version>`, without renaming anything. The app updates itself through these files.
 
 ### Using your own Client ID
 

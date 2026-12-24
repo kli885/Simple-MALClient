@@ -1,6 +1,6 @@
 namespace SimpleMALClient.Services;
 
-/// <summary>Appends unexpected errors to %LOCALAPPDATA%\SimpleMALClient\crash.log so problems can be reported.</summary>
+/// <summary>Appends unexpected errors to crash.log in AppServices.DataFolder so problems can be reported.</summary>
 public static class CrashLog
 {
     public static string FilePath => Path.Combine(AppServices.DataFolder, "crash.log");
