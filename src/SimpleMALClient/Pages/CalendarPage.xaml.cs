@@ -41,6 +41,26 @@ public sealed partial class CalendarPage : Page, IRefreshable
         InitializeComponent();
     }
 
+    /// <summary>Below this width the buttons beside the text at the top would squeeze it into a narrow column.</summary>
+    private const double OneRowWidth = 700;
+    /// <summary>Below this width the buttons don't fit next to each other either, so Filters goes under the others.</summary>
+    private const double ButtonsRowWidth = 370;
+
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < OneRowWidth;
+        Grid.SetColumnSpan(HeaderTexts, narrow ? 2 : 1);
+        Grid.SetRow(HeaderButtons, narrow ? 1 : 0);
+        Grid.SetColumn(HeaderButtons, narrow ? 0 : 1);
+        Grid.SetColumnSpan(HeaderButtons, narrow ? 2 : 1);
+        HeaderButtons.Margin = new Thickness(0, narrow ? 10 : 0, 0, 0);
+
+        var veryNarrow = e.NewSize.Width < ButtonsRowWidth;
+        HeaderButtons.Orientation = veryNarrow ? Orientation.Vertical : Orientation.Horizontal;
+        HeaderButtons.Spacing = veryNarrow ? 6 : 12;
+        ThisWeekButton.MinWidth = veryNarrow ? 100 : 120;
+    }
+
     /// <summary>
     /// A ScrollViewer that can scroll sideways lets its content be as wide as it likes (like a flex item
     /// with white-space: nowrap), so each day column would grow to fit its longest title on one line and
