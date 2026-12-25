@@ -25,6 +25,11 @@ public sealed partial class MainWindow : Window
         Instance = this; // only now: App shows errors in this window, which needs its controls
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1500, 950));
+        ((FrameworkElement)Content).Loaded += (_, _) =>
+        {
+            SetMinimumSize();
+            Content.XamlRoot.Changed += (_, _) => SetMinimumSize(); // e.g. moved to a screen with another scale
+        };
         Details.CloseRequested += (_, _) => CloseDetails();
         SetUpHistoryShortcuts();
         Closed += (_, _) =>
@@ -43,6 +48,20 @@ public sealed partial class MainWindow : Window
         }, null);
         _ = StartAsync();
         _ = CheckForUpdateAsync();
+    }
+
+    // The smallest the window can be made. Narrow enough for half of a 1920 pixel wide screen at 125%.
+    private const double MinWindowWidth = 760;
+    private const double MinWindowHeight = 500;
+
+    private void SetMinimumSize()
+    {
+        if (AppWindow.Presenter is not OverlappedPresenter presenter) return; // full screen
+        // Windows wants real pixels; the sizes in XAML are before the screen's scale (like CSS pixels).
+        var scale = Content.XamlRoot.RasterizationScale;
+        var (width, height) = ((int)(MinWindowWidth * scale), (int)(MinWindowHeight * scale));
+        if (presenter.PreferredMinimumWidth != width) presenter.PreferredMinimumWidth = width;
+        if (presenter.PreferredMinimumHeight != height) presenter.PreferredMinimumHeight = height;
     }
 
     /// <summary>Mouse buttons 4/5 and Alt+Left/Right go back and forward through the details panel's history.</summary>
@@ -279,6 +298,7 @@ public sealed partial class MainWindow : Window
         FullScreenVideo.SetMediaPlayer(null);
         FullScreenLayer.Visibility = Visibility.Collapsed;
         AppWindow.SetPresenter(AppWindowPresenterKind.Default);
+        SetMinimumSize();
         small.SetMediaPlayer(player);
     }
 
