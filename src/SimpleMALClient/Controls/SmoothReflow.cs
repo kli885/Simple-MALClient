@@ -72,7 +72,7 @@ public sealed class SmoothReflow
     }
 
     /// <summary>A change in the number of columns.</summary>
-    private sealed record Move(Arrangement From, Arrangement To)
+    private sealed record Move(Arrangement From, Arrangement To, int Anchor)
     {
         /// <summary>How far a card's old spot on screen is from its new one.</summary>
         public Vector3 Distance(int index) => new(From.Position(index) - To.Position(index), 0);
@@ -121,7 +121,7 @@ public sealed class SmoothReflow
         if (from.Columns == to.Columns) return;
 
         // Stay at the same height on screen, or as near to it as shows the whole card.
-        var anchor = Anchor(from);
+        var anchor = sameMove?.Anchor ?? Anchor(from);
         var lowest = Math.Max(0, _grid.ActualHeight - cardHeight);
         var offset = to.Y(anchor) - Math.Clamp(from.Y(anchor), 0, lowest);
         var rows = (_grid.Items.Count + to.Columns - 1) / to.Columns;
@@ -129,7 +129,7 @@ public sealed class SmoothReflow
         offset = Math.Clamp(offset, 0, Math.Max(0, longest));
 
         _offset = offset;
-        _move = new Move(from, to with { Top = to.Top - offset });
+        _move = new Move(from, to with { Top = to.Top - offset }, anchor);
         foreach (var container in panel.Children.OfType<GridViewItem>())
             SlideInto(container, _grid.IndexFromContainer(container));
         _scroller.ChangeView(null, offset, null, disableAnimation: true);
