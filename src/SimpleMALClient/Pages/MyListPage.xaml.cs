@@ -277,7 +277,8 @@ public sealed partial class MyListPage : Page, IRefreshable
     {
         if (_shown.Count == 0) return;
         var pick = _shown[Random.Shared.Next(_shown.Count)];
-        MediaGrid.ScrollIntoView(pick);
         MainWindow.Instance.ShowDetails(pick);
+        MediaGrid.UpdateLayout(); // opening the details can change the number of columns, so do that first
+        MediaGrid.ScrollIntoView(pick);
     }
 }

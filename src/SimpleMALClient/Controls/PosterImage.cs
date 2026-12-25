@@ -27,11 +27,26 @@ public static class PosterImage
     /// <summary>How many posters download at once. The rest wait their turn.</summary>
     private static readonly SemaphoreSlim Downloads = new(8);
 
+    /// <summary>
+    /// The posters shown last, oldest first. When a grid changes its number of columns it briefly gives the cards in
+    /// view to other titles; without this, their posters would have to load again and pop in late. About 20 MB.
+    /// </summary>
+    private static readonly OrderedDictionary<(Uri Uri, int Width), BitmapImage> Recent = [];
+    private const int MaxRecent = 60;
+
     private static async void OnUriChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not Image image || Equals(e.OldValue, e.NewValue)) return;
         image.Source = null; // cards are reused while scrolling: don't leave the previous title's poster up
         if (e.NewValue is not Uri uri) return;
+
+        var width = GetDecodeWidth(image);
+        if (Recent.Remove((uri, width), out var recent))
+        {
+            Recent.Add((uri, width), recent); // now the newest
+            image.Source = recent;
+            return;
+        }
 
         var posters = AppServices.Posters;
         var path = posters.Find(uri);
@@ -59,12 +74,15 @@ public static class PosterImage
         }
 
         var bitmap = new BitmapImage();
-        if (GetDecodeWidth(image) is > 0 and var width)
+        if (width > 0)
         {
             bitmap.DecodePixelType = DecodePixelType.Logical;
             bitmap.DecodePixelWidth = width;
         }
         bitmap.UriSource = path is null ? uri : new Uri(path);
         image.Source = bitmap;
+        if (path is null) return; // it may not have worked, so try again next time
+        Recent[(uri, width)] = bitmap;
+        if (Recent.Count > MaxRecent) Recent.RemoveAt(0);
     }
 }

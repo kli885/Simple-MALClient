@@ -50,6 +50,10 @@ public sealed partial class MediaItem(MediaKind kind, int id) : Bindable
     public bool IsRepeating { get; private set; }
     public DateTimeOffset? UpdatedAt { get; private set; }
 
+    /// <summary>True while the details panel is showing it, which puts a border around its cards.</summary>
+    public bool IsOpen { get => _isOpen; set => Set(ref _isOpen, value); }
+    private bool _isOpen;
+
     public bool IsOnList => MyStatus is not null;
     public string MediaTypeText => Formatting.MediaType(MediaType);
 

@@ -32,6 +32,13 @@ public sealed partial class MediaStrip : UserControl
         UpdateArrows();
     }
 
+    /// <summary>Scrolls to a title's card if it's not in view, including whatever the strip itself is in.</summary>
+    public void BringIntoView(MediaItem item)
+    {
+        var entry = (Cards.ItemsSource as IEnumerable<StripEntry>)?.FirstOrDefault(e => e.Item == item);
+        if (entry is not null) (Cards.ContainerFromItem(entry) as UIElement)?.StartBringIntoView();
+    }
+
     private void Card_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is StripEntry entry)

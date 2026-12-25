@@ -82,5 +82,7 @@
                 TextWrapping="Wrap"
                 ToolTipService.ToolTip="{x:Bind Item.Title, Mode=OneWay}" />
         </Border>
+
+        <controls:OpenBorder Grid.RowSpan="2" CornerRadius="4" Item="{x:Bind Item, Mode=OneWay}" />
     </Grid>
 </UserControl>

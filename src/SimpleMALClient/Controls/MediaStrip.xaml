@@ -89,6 +89,8 @@
                                             TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Border>
+
+                                <controls:OpenBorder Grid.RowSpan="2" CornerRadius="4" Item="{x:Bind Item}" />
                             </Grid>
                         </Button>
                     </DataTemplate>

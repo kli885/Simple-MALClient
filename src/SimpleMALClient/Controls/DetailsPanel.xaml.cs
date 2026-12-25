@@ -19,6 +19,9 @@ public sealed partial class DetailsPanel : UserControl
     private const double MinRoomForGrid = 440; // keep at least this much of the window for the cards
 
     private MediaItem? _item;
+
+    /// <summary>The title that's open or, once the panel is closed, the last one that was.</summary>
+    public static MediaItem? LastShown { get; private set; }
     private MediaKind? _statusOptionsKind;
     private CancellationTokenSource? _loadCts;
     private bool _populating;
@@ -108,7 +111,7 @@ public sealed partial class DetailsPanel : UserControl
     public void Clear()
     {
         _loadCts?.Cancel();
-        _item = null;
+        SetItem(null);
         ThemeSongs.Stop();
         _history.Clear();
         _historyIndex = -1;
@@ -136,10 +139,19 @@ public sealed partial class DetailsPanel : UserControl
 
     // ---- Loading ----
 
+    private void SetItem(MediaItem? item)
+    {
+        if (_item != item && _item is not null) _item.IsOpen = false;
+        _item = item;
+        if (item is null) return;
+        item.IsOpen = true;
+        LastShown = item;
+    }
+
     private async void Load(MediaItem item, double scrollOffset)
     {
         if (_item is null || !SameTitle(_item, item)) ThemeSongs.Stop();
-        _item = item;
+        SetItem(item);
         _loadCts?.Cancel();
         var cts = _loadCts = new CancellationTokenSource();
 
@@ -208,7 +220,7 @@ public sealed partial class DetailsPanel : UserControl
                 media = manga;
             }
 
-            _item = storeItem;
+            SetItem(storeItem);
             if (_historyIndex >= 0 && SameTitle(_history[_historyIndex].Item, storeItem))
                 _history[_historyIndex].Item = storeItem;
             if (statusChanged) AppServices.Store.NotifyListChanged();

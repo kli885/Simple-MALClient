@@ -11,6 +11,8 @@
 
             <SolidColorBrush x:Key="CardOverlayBrush" Color="#C0141414" />
             <SolidColorBrush x:Key="CardTitleBrush" Color="#FF2B2B2B" />
+            <!-- Around the card of the title that's open in the details panel. A lighter shade of the calendar's blue. -->
+            <SolidColorBrush x:Key="OpenBorderBrush" Color="#FF4C94F0" />
 
             <!-- Borderless icon button. Replaces WinUI's own style of the same name, to keep the look the app has had. -->
             <Style x:Key="SubtleButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">

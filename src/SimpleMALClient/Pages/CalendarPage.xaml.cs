@@ -358,7 +358,12 @@ public sealed partial class CalendarPage : Page, IRefreshable
         return $"Everything airing {when}. All times in your time zone ({zone}). {source}";
     }
 
-    private void UnscheduledStrip_ItemInvoked(object? sender, MediaItem item) => MainWindow.Instance.ShowDetails(item);
+    private void UnscheduledStrip_ItemInvoked(object? sender, MediaItem item)
+    {
+        MainWindow.Instance.ShowDetails(item);
+        UpdateLayout(); // the details panel may just have taken some of the calendar's room
+        UnscheduledStrip.BringIntoView(item);
+    }
 
     // ---- One tile's worth of data ----
 
@@ -522,7 +527,7 @@ public sealed partial class CalendarPage : Page, IRefreshable
     /// One show: a bar with the episode number and air time, over the poster with the title along its
     /// bottom edge and your list status in the top-right corner.
     /// </summary>
-    private static UIElement Tile(Entry entry)
+    private UIElement Tile(Entry entry)
     {
         var bar = new Grid
         {
@@ -597,9 +602,13 @@ public sealed partial class CalendarPage : Page, IRefreshable
         tile.Children.Add(bar);
         tile.Children.Add(poster);
 
+        var content = new Grid();
+        content.Children.Add(tile);
+        if (item is not null) content.Children.Add(new OpenBorder { Item = item });
+
         var button = new Button
         {
-            Content = tile,
+            Content = content,
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -611,7 +620,11 @@ public sealed partial class CalendarPage : Page, IRefreshable
         button.Click += async (_, _) =>
         {
             if (entry.Item is { } malItem)
+            {
                 MainWindow.Instance.ShowDetails(malItem);
+                UpdateLayout(); // the details panel may just have taken some of the calendar's room
+                button.StartBringIntoView();
+            }
             else if (entry.AniList is { } media)
                 await Windows.System.Launcher.LaunchUriAsync(new Uri(media.Url));
         };
